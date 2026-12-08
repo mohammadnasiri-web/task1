@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: financial-assistant
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install --prefix chekban/push-server
+    startCommand: npm start --prefix chekban/push-server
+    healthCheckPath: /healthz
+    envVars:
+      - key: ACCESS_KEY
+        generateValue: true
+      - key: OPENAI_MODEL
+        value: gpt-4.1-mini
+      - key: AI_PERSISTENT_STORAGE
+        value: 'false'
