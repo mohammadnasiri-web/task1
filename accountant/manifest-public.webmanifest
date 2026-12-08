@@ -1,0 +1,25 @@
+{
+  "name": "مدیریت دارایی شخصی",
+  "short_name": "دارایی شخصی",
+  "id": "./v2-4-public.html",
+  "start_url": "./v2-4-public.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#edf2f0",
+  "theme_color": "#205747",
+  "lang": "fa",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "./asset-icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./asset-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
