@@ -1,12 +1,12 @@
 import express from 'express';
 import webpush from 'web-push';
-import { readFileSync,writeFileSync,renameSync,mkdirSync } from 'node:fs';
+import { readFileSync,writeFileSync,renameSync,mkdirSync,unlinkSync } from 'node:fs';
 import { resolve,dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual,createHash,randomBytes,createCipheriv,createDecipheriv } from 'node:crypto';
 const {ACCESS_KEY,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY,VAPID_SUBJECT,PORT='3000',PUSH_DATA='./private-data/push.json'}=process.env;
-if(!ACCESS_KEY||ACCESS_KEY.length<32||!VAPID_PUBLIC_KEY||!VAPID_PRIVATE_KEY||!VAPID_SUBJECT)throw Error('Set ACCESS_KEY (32+ chars), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.');
-webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
+if(!ACCESS_KEY||ACCESS_KEY.length<32)throw Error('Set ACCESS_KEY (32+ chars).');
+const pushEnabled=!!(VAPID_PUBLIC_KEY&&VAPID_PRIVATE_KEY&&VAPID_SUBJECT);if(pushEnabled)webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,VAPID_PRIVATE_KEY);
 const dataPath=resolve(PUSH_DATA);mkdirSync(dirname(dataPath),{recursive:true,mode:0o700});
 let store={};try{store=JSON.parse(readFileSync(dataPath,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
 function persist(){writeFileSync(dataPath+'.tmp',JSON.stringify(store),{mode:0o600});renameSync(dataPath+'.tmp',dataPath)}
@@ -15,10 +15,22 @@ app.use('/api',(req,res,next)=>{res.set('Cache-Control','no-store');const suppli
 function validEndpoint(s){try{let u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(u.hostname==='web.push.apple.com'||u.hostname.endsWith('.push.apple.com')||u.hostname==='fcm.googleapis.com'||u.hostname==='updates.push.services.mozilla.com'||u.hostname.endsWith('.notify.windows.com'))}catch{return false}}
 function validSub(s){return s&&typeof s.endpoint==='string'&&s.endpoint.length<2048&&validEndpoint(s.endpoint)&&typeof s.keys?.p256dh==='string'&&typeof s.keys?.auth==='string'&&/^[\w-]{80,100}$/.test(s.keys.p256dh)&&/^[\w-]{20,30}$/.test(s.keys.auth)}
 
+
+const aiPath=resolve(dirname(dataPath),'ai-config.enc'),encryptionKey=createHash('sha256').update('financial-ai-config-v1\0'+ACCESS_KEY).digest(),defaultModel=process.env.OPENAI_MODEL||'gpt-4.1-mini';
+let aiSettings={key:process.env.OPENAI_API_KEY||'',model:defaultModel};
+try{let packed=JSON.parse(readFileSync(aiPath,'utf8'));let decipher=createDecipheriv('aes-256-gcm',encryptionKey,Buffer.from(packed.iv,'base64'));decipher.setAuthTag(Buffer.from(packed.tag,'base64'));let parsed=JSON.parse(Buffer.concat([decipher.update(Buffer.from(packed.data,'base64')),decipher.final()]).toString('utf8'));if(typeof parsed.key==='string'&&typeof parsed.model==='string')aiSettings=parsed}catch(e){if(e.code!=='ENOENT')console.warn('AI settings could not be decrypted; configure again.')}
+function persistAI(next){let iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',encryptionKey,iv),data=Buffer.concat([cipher.update(JSON.stringify(next),'utf8'),cipher.final()]);writeFileSync(aiPath+'.tmp',JSON.stringify({iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),data:data.toString('base64')}),{mode:0o600});renameSync(aiPath+'.tmp',aiPath);aiSettings=next}
+function aiPublic(){return {configured:!!aiSettings.key,model:aiSettings.model,storage:process.env.AI_PERSISTENT_STORAGE==='true'?'persistent':'ephemeral'}}
+app.get('/api/ai/settings',(req,res)=>res.json(aiPublic()));
+app.post('/api/ai/settings',(req,res)=>{let {key,model}=req.body||{};if(typeof model!=='string'||!/^[a-zA-Z0-9._:-]{1,100}$/.test(model)||typeof key!=='string'||key.length>512||(key&&!/^sk-[A-Za-z0-9_-]{20,}$/.test(key))||(!key&&!aiSettings.key))return res.status(400).json({error:'Invalid key or model'});try{persistAI({key:key||aiSettings.key,model});res.json(aiPublic())}catch(e){res.status(500).json({error:'Unable to save settings'})}});
+app.delete('/api/ai/settings',(req,res)=>{try{persistAI({key:'',model:defaultModel});res.json(aiPublic())}catch(e){res.status(500).json({error:'Unable to clear settings'})}});
+let lastAITest=0;
+app.post('/api/ai/test',async(req,res)=>{if(!aiSettings.key)return res.status(409).json({error:'API key not configured'});if(Date.now()-lastAITest<5000)return res.status(429).json({error:'Try again shortly'});lastAITest=Date.now();try{let response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+aiSettings.key,'Content-Type':'application/json'},body:JSON.stringify({model:aiSettings.model,input:'Reply with OK.',max_output_tokens:32,store:false}),signal:AbortSignal.timeout(20000)});if(!response.ok)return res.status(502).json({error:'Provider rejected request',providerStatus:response.status});let body=await response.json();if(body.status!=='completed')return res.status(502).json({error:'Test not completed'});res.json({ok:true,model:aiSettings.model})}catch(e){res.status(502).json({error:'Connection failed'})}});
+app.get('/healthz',(req,res)=>res.json({ok:true}));
 let aiWindowStart=0,aiCalls=0,aiInFlight=false;
 const aiSchema={type:'object',additionalProperties:false,properties:{intent:{type:'string',enum:['unknown','reminder','records','projects']},title:{type:'string'},day:{type:['string','null']},time:{type:'string'},kind:{type:['string','null'],enum:['in','out','personal','invoice',null]},checks:{type:'boolean'},period:{type:'string',enum:['all','day','week','month','overdue']},status:{type:'string',enum:['pending','paid','returned']},currency:{type:['string','null'],enum:['IRR','USD','GBP',null]},personalOnly:{type:'boolean'}},required:['intent','title','day','time','kind','checks','period','status','currency','personalOnly']};
 app.post('/api/assistant',async(req,res)=>{
- const key=process.env.OPENAI_API_KEY,model=process.env.OPENAI_MODEL;
+ const {key,model}=aiSettings;
  if(!key||!model)return res.status(503).json({error:'AI not configured'});
  const {text,lang,today,jalali}=req.body||{};
  if(typeof text!=='string'||!text.trim()||text.length>500||!['fa','en'].includes(lang)||typeof today!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(today)||typeof jalali!=='string'||!/^\d{4}\/\d{2}\/\d{2}$/.test(jalali))return res.status(400).json({error:'Invalid command'});
@@ -31,7 +43,7 @@ app.post('/api/assistant',async(req,res)=>{
 });
 
 app.post('/api/assistant/stream',async(req,res)=>{
- const key=process.env.OPENAI_API_KEY,model=process.env.OPENAI_MODEL;
+ const {key,model}=aiSettings;
  if(!key||!model)return res.status(503).json({error:'AI not configured'});
  const {text,lang,today,context,history}=req.body||{};
  if(typeof text!=='string'||!text.trim()||text.length>500||!['fa','en'].includes(lang)||typeof today!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(today)||typeof context!=='string'||context.length>8000||!Array.isArray(history)||history.length>6||!history.every(t=>t&&typeof t.text==='string'&&t.text.length<=500&&typeof t.reply==='string'&&t.reply.length<=1500))return res.status(400).json({error:'Invalid request'});
@@ -48,13 +60,13 @@ app.post('/api/assistant/stream',async(req,res)=>{
  send(completed?{done:true}:{error:'Incomplete response'});res.end();
  }catch(e){if(!res.headersSent&&!res.destroyed)res.status(502).json({error:'AI generation failed'});else if(!res.destroyed&&!res.writableEnded)res.end(JSON.stringify({error:'Stream interrupted'})+'\n')}finally{clearTimeout(timeout);aiInFlight=false}
 });
-app.get('/api/config',(req,res)=>res.json({publicKey:VAPID_PUBLIC_KEY}));
-app.post('/api/sync',(req,res)=>{const {subscription,jobs,lang}=req.body||{};if(!validSub(subscription)||!Array.isArray(jobs)||jobs.length>365)return res.status(400).json({error:'Invalid subscription/jobs'});const now=Date.now();let unique={};for(const j of jobs){let timed=typeof j?.id==='string'&&/^p-[a-zA-Z0-9-]{1,100}-\d{7,12}$/.test(j.id),daily=typeof j?.id==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(j.id);if(!j||(!timed&&!daily)||!Number.isSafeInteger(j.at)||j.at<now-86400000||j.at>now+5*366*86400000||(daily&&j.at!==Date.parse(j.id+'T04:30:00Z'))||(timed&&(j.at%60000!==0||Number(j.id.split('-').at(-1))!==j.at/60000||typeof j.title!=='string'||j.title.length>150)))return res.status(400).json({error:'Invalid job'});unique[j.id]={id:j.id,at:j.at,...(timed?{title:j.title}:{})}}let old=store[subscription.endpoint];if(!old&&Object.keys(store).length>=50)return res.status(429).json({error:'Device limit'});const sent=Object.fromEntries(Object.entries(old?.sent||{}).filter(([id,time])=>time>now-7*86400000));store[subscription.endpoint]={subscription,lang:lang==='fa'?'fa':'en',jobs:Object.values(unique),sent};persist();res.json({ok:true})});
+app.get('/api/config',(req,res)=>pushEnabled?res.json({publicKey:VAPID_PUBLIC_KEY}):res.status(503).json({error:'Push not configured'}));
+app.post('/api/sync',(req,res)=>{if(!pushEnabled)return res.status(503).json({error:'Push not configured'});const {subscription,jobs,lang}=req.body||{};if(!validSub(subscription)||!Array.isArray(jobs)||jobs.length>365)return res.status(400).json({error:'Invalid subscription/jobs'});const now=Date.now();let unique={};for(const j of jobs){let timed=typeof j?.id==='string'&&/^p-[a-zA-Z0-9-]{1,100}-\d{7,12}$/.test(j.id),daily=typeof j?.id==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(j.id);if(!j||(!timed&&!daily)||!Number.isSafeInteger(j.at)||j.at<now-86400000||j.at>now+5*366*86400000||(daily&&j.at!==Date.parse(j.id+'T04:30:00Z'))||(timed&&(j.at%60000!==0||Number(j.id.split('-').at(-1))!==j.at/60000||typeof j.title!=='string'||j.title.length>150)))return res.status(400).json({error:'Invalid job'});unique[j.id]={id:j.id,at:j.at,...(timed?{title:j.title}:{})}}let old=store[subscription.endpoint];if(!old&&Object.keys(store).length>=50)return res.status(429).json({error:'Device limit'});const sent=Object.fromEntries(Object.entries(old?.sent||{}).filter(([id,time])=>time>now-7*86400000));store[subscription.endpoint]={subscription,lang:lang==='fa'?'fa':'en',jobs:Object.values(unique),sent};persist();res.json({ok:true})});
 app.post('/api/disconnect',(req,res)=>{if(typeof req.body?.endpoint==='string'){delete store[req.body.endpoint];persist()}res.json({ok:true})});
 const appRoot=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 app.get('/',(req,res)=>res.redirect('/chekban/'));
 app.get('/chekban/',(req,res)=>{res.set('Cache-Control','no-cache');res.sendFile(resolve(appRoot,'index.html'))});
 for(const asset of ['index.html','sw.js','manifest.webmanifest','icon.svg','icon.png'])app.get('/chekban/'+asset,(req,res)=>{res.set('Cache-Control','no-cache');res.sendFile(resolve(appRoot,asset))});
 let running=false;
-async function tick(){if(running)return;running=true;try{for(const [endpoint,entry] of Object.entries(store)){for(const j of entry.jobs){if(entry.sent[j.id]||j.at>Date.now()||Date.now()-j.at>86400000)continue;try{await webpush.sendNotification(entry.subscription,JSON.stringify({lang:entry.lang,tag:'financial-'+j.id,...(j.title?{title:j.title}:{})}),{TTL:3600,urgency:'normal',timeout:15000});if(store[endpoint]===entry){entry.sent[j.id]=Date.now();persist()}else if(store[endpoint]){store[endpoint].sent[j.id]=Date.now();persist()}}catch(e){if(e.statusCode===404||e.statusCode===410){delete store[endpoint];persist();break}console.warn('Push failed',e.statusCode||e.code||'unknown')}}}}finally{running=false}}
+async function tick(){if(!pushEnabled||running)return;running=true;try{for(const [endpoint,entry] of Object.entries(store)){for(const j of entry.jobs){if(entry.sent[j.id]||j.at>Date.now()||Date.now()-j.at>86400000)continue;try{await webpush.sendNotification(entry.subscription,JSON.stringify({lang:entry.lang,tag:'financial-'+j.id,...(j.title?{title:j.title}:{})}),{TTL:3600,urgency:'normal',timeout:15000});if(store[endpoint]===entry){entry.sent[j.id]=Date.now();persist()}else if(store[endpoint]){store[endpoint].sent[j.id]=Date.now();persist()}}catch(e){if(e.statusCode===404||e.statusCode===410){delete store[endpoint];persist();break}console.warn('Push failed',e.statusCode||e.code||'unknown')}}}}finally{running=false}}
 setInterval(()=>tick().catch(e=>console.error('Scheduler error',e.message)),15000);app.listen(Number(PORT),()=>{console.log('Financial Assistant listening');tick().catch(e=>console.error('Scheduler error',e.message))});
