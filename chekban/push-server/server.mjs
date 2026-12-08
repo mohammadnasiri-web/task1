@@ -19,7 +19,8 @@ app.post('/api/sync',(req,res)=>{const {subscription,jobs,lang}=req.body||{};if(
 app.post('/api/disconnect',(req,res)=>{if(typeof req.body?.endpoint==='string'){delete store[req.body.endpoint];persist()}res.json({ok:true})});
 const appRoot=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 app.get('/',(req,res)=>res.redirect('/chekban/'));
-app.use('/chekban',(req,res,next)=>{if(req.path.startsWith('/push-server')||req.path.includes('..'))return res.sendStatus(404);next()},express.static(appRoot,{dotfiles:'deny',setHeaders:(res,path)=>{if(path.endsWith('sw.js')||path.endsWith('.html'))res.set('Cache-Control','no-cache')}}));
+app.get('/chekban/',(req,res)=>{res.set('Cache-Control','no-cache');res.sendFile(resolve(appRoot,'index.html'))});
+for(const asset of ['index.html','sw.js','manifest.webmanifest','icon.svg','icon.png'])app.get('/chekban/'+asset,(req,res)=>{res.set('Cache-Control','no-cache');res.sendFile(resolve(appRoot,asset))});
 let running=false;
 async function tick(){if(running)return;running=true;try{for(const [endpoint,entry] of Object.entries(store)){for(const j of entry.jobs){if(entry.sent[j.id]||j.at>Date.now()||Date.now()-j.at>86400000)continue;try{await webpush.sendNotification(entry.subscription,JSON.stringify({lang:entry.lang,tag:'financial-'+j.id}),{TTL:3600,urgency:'normal',timeout:15000});if(store[endpoint]===entry){entry.sent[j.id]=Date.now();persist()}else if(store[endpoint]){store[endpoint].sent[j.id]=Date.now();persist()}}catch(e){if(e.statusCode===404||e.statusCode===410){delete store[endpoint];persist();break}console.warn('Push failed',e.statusCode||e.code||'unknown')}}}}finally{running=false}}
 setInterval(()=>tick().catch(e=>console.error('Scheduler error',e.message)),60000);app.listen(Number(PORT),()=>{console.log('Financial Assistant listening');tick().catch(e=>console.error('Scheduler error',e.message))});
