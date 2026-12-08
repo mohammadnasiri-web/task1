@@ -385,7 +385,7 @@ const speechScale={'هزار':1000,'میلیون':1000000,'میلیارد':10000
 const speechAtom='(?:\\d+(?:[, ]\\d{3})+(?:[.٫]\\d+)?|\\d+(?:[.٫]\\d+)?|'+Object.keys(speechNum).sort((a,b)=>b.length-a.length).join('|')+'|میلیارد|میلیون|هزار)';
 const speechPhrase=speechAtom+'(?:\\s*(?:و\\s*)?'+speechAtom+')*';
 const speechCurrency='دلار کانادا|دلار استرالیا|دلار آمریکا|کرون سوئد|کرن سوئد|تومان|ریال|یورو|دلار|USD|CAD|AUD|EUR|SEK|IRR|IRT';
-function spokenNumber(t){let tokens=normalizeSpeech(t).match(new RegExp(speechAtom,'g'))||[],total=0,part=0,has=false,lastScale=Infinity;for(let token of tokens){if(Object.hasOwn(speechScale,token)){let scale=speechScale[token];if(scale>=lastScale)return null;total+=(part||1)*scale;part=0;lastScale=scale;has=true}else{let n=Object.hasOwn(speechNum,token)?speechNum[token]:Number(token.replace(/[, ]/g,'').replace('٫','.'));if(!Number.isFinite(n))return null;part+=n;has=true}}return has?total+part:null}
+function spokenNumber(t){let tokens=normalizeSpeech(t).match(new RegExp(speechAtom,'g'))||[],total=0,part=0,has=false,lastScale=Infinity;for(let token of tokens){if(Object.hasOwn(speechScale,token)){let scale=speechScale[token];if(scale>=lastScale&&!(scale===lastScale&&part===0.5))return null;total+=(part||1)*scale;part=0;lastScale=scale;has=true}else{let n=Object.hasOwn(speechNum,token)?speechNum[token]:Number(token.replace(/[, ]/g,'').replace('٫','.'));if(!Number.isFinite(n))return null;part+=n;has=true}}return has?total+part:null}
 function monthNum(w){return dueMonths.findIndex(x=>normalizeSpeech(x).replace(/آ/g,'ا')===normalizeSpeech(w).replace(/آ/g,'ا'))+1}
 function naturalDate(text,now=today()){
  let s=normalizeSpeech(text),[y,mo,day]=jp(now),m,finish=(d,span)=>({due:d,span,found:true});
@@ -402,7 +402,7 @@ function naturalDate(text,now=today()){
  return {due:null,span:'',found:false};
 }
 function speechAmount(text,now=today()){
- let s=normalizeSpeech(text),d=naturalDate(s,now);if(d.found)s=s.replace(d.span,' ');
+ let s=normalizeSpeech(text),d=naturalDate(s,now);if(d.found)s=withoutSpeechDate(s,d);s=s.replace(/(میلیارد|میلیون|هزار)\s+و\s+(نیم|نصف)(?!\s*(?:میلیارد|میلیون|هزار))(?=$|[\s،,.])/g,'$1 و $2 $1');
  s=s.replace(/(?:شماره\s*(?:چک|حساب|کارت)|شناسه\s*صیادی)\s*[:：]?\s*[\d-]+/g,' ').replace(new RegExp('(?:^|\\s)'+speechPhrase+'\\s*(?:تا\\s*)?(?:قسط|فقره|ماهه|ماه|روز|هفته)(?=$|[\\s،,.])','g'),' ');
  let rx=new RegExp('(^|[\\s،:؛()])('+speechPhrase+')(?:\\s*('+speechCurrency+'))?(?=$|[\\s،؛,.()])','gi'),matches=[...s.matchAll(rx)].map(m=>{let raw=m[2],cur=m[3],n=spokenNumber(raw),before=s.slice(Math.max(0,m.index-28),m.index+m[1].length),scale=/میلیارد|میلیون|هزار/.test(raw),score=(cur?40:0)+(scale?35:0)+(/(?:مبلغ|ارزش|قیمت|هر قسط|قسطی|ماهی|ماهانه)\s*[:：]?\s*$/.test(before)?65:0);if(!scale&&!cur&&!/\d/.test(raw)&&!score)return null;return {raw,cur,n,score,index:m.index}}).filter(m=>m&&m.n!==null&&m.n>0).sort((a,b)=>b.score-a.score||a.index-b.index);
  let m=matches[0];if(!m)return {amount:null,currency:null,conflict:false};
@@ -413,13 +413,14 @@ function speechAmount(text,now=today()){
  return {amount:valid(n)?round(n):null,currency:null,conflict:false};
 }
 function parseAmount(text,bank=false){return bank?legacyBankAmount(text,true):speechAmount(text).amount}
+function withoutSpeechDate(s,date){if(!date?.span)return s;let i=s.indexOf(date.span);if(i<0)return s;return s.slice(0,i).replace(/(?:^|\s)(?:از|تا|برای|در)\s*$/,' ')+' '+s.slice(i+date.span.length)}
 function speechParty(text,date){
- let s=normalizeSpeech(text);if(date?.span)s=s.replace(date.span,' ');
- let end='(?=\\s+(?:چک|گرفتم|گرفتیم|دریافت|پرداخت|دادم|دادیم|داد|داده|بده|بدم|بدهکار|طلبکار|واریز|می ده|میده|می دم|میدم|برای|بابت|به مبلغ|ب مبلغ|برمبلغ|مبلغ|سررسید|مورخ|قرار است|قرارداد|پول|تا|'+speechAtom+')(?=$|\\s|[،؛])|[،؛]|$)';
+ let s=withoutSpeechDate(normalizeSpeech(text),date);
+ let end='(?=\\s+(?:چک|گرفتم|گرفتیم|دریافت|پرداخت|دادم|دادیم|داد|داده|بده|بدم|بدهکار|طلبکار|واریز|صادر|کشیدم|کشید|به من|برای من|می ده|میده|می دم|میدم|برای|بابت|به مبلغ|ب مبلغ|برمبلغ|مبلغ|سررسید|مورخ|قرار است|قرارداد|پول|تا|'+speechAtom+')(?=$|\\s|[،؛])|[،؛]|$)';
  let named=s.match(new RegExp('(?:^|\\s)((?:اقای|آقای|اقا|آقا|خانم|مهندس|شرکت|فروشگاه|کارفرمای)\\s+[^،؛]+?)'+end));
  if(named)return named[1].trim().slice(0,150);
  let bare=s.match(new RegExp('(?:^|\\s)(?:از|به)\\s+(?!من(?:\\s|$)|مبلغ(?:\\s|$)|ارزش(?:\\s|$)|حساب(?:\\s|$))([^،؛]+?)'+end));
- if(bare&&!/^(?:مبلغ|ارزش|تومان|دلار|من|خودم)$/.test(bare[1].trim()))return bare[1].trim().slice(0,150);
+ if(bare&&!/^(?:مبلغ|ارزش|تومان|دلار|من|خودم|\d|هزار|میلیون|میلیارد)/.test(bare[1].trim()))return bare[1].trim().slice(0,150);
  let subject=s.match(/(?:^|[،؛]\s*)([^،؛\d]{2,45}?)\s+(?:به من\s+)?چک\s+(?:داد|داده|کشید)(?=$|\s)/);if(subject&&!/مبلغ|میلیون|میلیارد|هزار|گرفتم|دادم/.test(subject[1]))return subject[1].trim();
  if(/کارفرما/.test(s))return 'کارفرما';if(/مستاجر|مستأجر/.test(s))return 'مستاجر';if(/مشتری/.test(s))return 'مشتری';return '';
 }
@@ -432,11 +433,11 @@ function speechIncomeCategory(s,ob=false){
 function understandSpeech(text,now=today()){
  let s=normalizeSpeech(text),date=naturalDate(s,now),money=speechAmount(s,now),party=speechParty(s,date),amount=money.amount??'',due=date.due||'',note=text;
  let data={amount,due,note,title:party,date:date.due||(date.found?'':now)},check=/(?:^|[\s،])چک(?:های| ها|ی)?(?=$|[\s،,.])/.test(s)&&!/چک\s*(?:کردم|کن|کردن|کرده)/.test(s);
- let inSelf=/گرفتم|گرفتیم|دریافت کردم|دریافت کردیم|طلبکارم|طلب دارم|طلب داریم|به من بدهکار|به من بده|به من داد|به من می ده|به من میده|به من واریز|پول من را|چک دریافتی/.test(s);
+ let inSelf=/گرفتم|گرفتیم|دریافت کردم|دریافت کردیم|میخوام بگیرم|می خوام بگیرم|طلبکارم|طلب دارم|طلب داریم|به من بدهکار|به من بده|به من داد|به من می ده|به من میده|به من واریز|پول من را|چک دریافتی/.test(s);
  let outSelf=/دادم|دادیم|می دم|میدم|می دهم|بدم|بدهکارم|بدهی دارم|پرداخت کردم|پرداخت کنم|پرداخت کردیم|خرج کردم|کشیدم|صادر کردم|چک پرداختی|باید بپردازم|از من طلب/.test(s);
- let inOther=/واریز کرد|واریز شد|پول.*(?:داد|بده)|(?:چک|پول|مبلغ).*(?:داد|داده|می دهد|میده|می ده|بده)(?=$|\s|[،,.])/.test(s)&&!outSelf;
- let from=/(?:^|\s)از\s+(?!من(?:\s|$)|حساب)/.test(s),to=/(?:^|\s)به\s+(?!من(?:\s|$)|مبلغ|ارزش|حساب)/.test(s);
- let pending=/قرار است|قرارداد|قول داده|قول داد|باید|هنوز|خواهد|می خواهد|می خوام|می خواهم|بدهکار|طلبکار|طلب دار|بدهی دار|پرداختنی|دریافتنی|مطالبه|سررسید|مقرر|واریز کنه|پرداخت کنه|تسویه کنه|بده(?=$|\s)|بدم(?=$|\s)|میده(?=$|\s)|می ده(?=$|\s)|می دهد|می دم|میدم|می دهم|پرداخت کنم|دریافت کنم|بگیرم/.test(s)||!!(date.due&&date.due>now);
+ let inOther=/واریز کرد|واریز شد|پرداخت کرد|پول.*(?:داد|بده)|(?:چک|پول|مبلغ).*(?:داد|داده|می دهد|میده|می ده|بده)(?=$|\s|[،,.])/.test(s)&&!outSelf||!outSelf&&/(?:^|\s)(?:داد|داده|پس داد|بدهکاره)(?=$|\s|[،,.])/.test(s);
+ let partyText=withoutSpeechDate(s,date),from=/(?:^|\s)از\s+(?!من(?:\s|$)|حساب|\d)/.test(partyText),to=/(?:^|\s)به\s+(?!من(?:\s|$)|مبلغ|ارزش|حساب|\d)/.test(partyText);
+ let pending=/قرار است|قرارداد|قول داده|قول داد|باید|هنوز|خواهد|می خواهد|می خوام|میخوام|می خواهم|میخواهم|بدهکار|طلبکار|طلب دار|بدهی دار|پرداختنی|دریافتنی|مطالبه|سررسید|مقرر|واریز کنه|پرداخت کنه|تسویه کنه|بده(?=$|\s)|بدم(?=$|\s)|میده(?=$|\s)|می ده(?=$|\s)|می دهد|می دم|میدم|می دهم|پرداخت کنم|دریافت کنم|بگیرم/.test(s)||!!(date.due&&date.due>now);
  let incoming=inSelf||(!outSelf&&inOther)||(!outSelf&&/کارفرما|مستاجر|مستأجر|مشتری/.test(s)&&/پرداخت|واریز|تسویه|بده|پول/.test(s));
  let outgoing=outSelf||(!incoming&&/پرداختی|بدهی|پرداخت|خرج|خرید|قسط/.test(s));
  let direction=incoming&&!outgoing?'credit':outgoing&&!incoming?'debt':'';
@@ -444,7 +445,7 @@ function understandSpeech(text,now=today()){
  let error=money.currency?'مبلغ به ارز دیگری است؛ ابتدا دفتر همان ارز را انتخاب کنید.':money.conflict?'چند مبلغ متفاوت پیدا شد؛ مبلغ موردنظر را در فرم وارد کنید.':date.found&&!date.due?'تاریخ معتبر نیست؛ تاریخ را در فرم اصلاح کنید.':'';
  if(check){
   if(!direction){if(/دریافتی/.test(s)||from)direction='credit';else if(/پرداختی/.test(s)||to)direction='debt'}
-  let settled=/وصول شد|وصول کردم|نقد شد|نقد کردم|چک.*پاس شد|چک.*پاس کردم|چک.*تسویه شد|چک.*تسویه کردم/.test(s);
+  let settled=/وصول شد|وصول کردم|نقد شد|نقد کردم|چک.*پاس شد|چک.*پاس کردم|چک.*تسویه شد|چک.*تسویه کردم|چک.*پرداخت شد|چک (?:رو|را) پرداخت کردم/.test(s);
   if(settled){let candidates=S.ob.filter(o=>reportCheck(o)&&remaining(o)>0&&(!party||normalizeSpeech(o.title).includes(normalizeSpeech(party)))&&(!amount||remaining(o)>=amount)&&(!direction||o.kind===direction));return {type:'settle',candidates,amount,date:data.date,note,error}}
   return {type:'check',...data,kind:direction||'debt',unknownKind:!direction,title:party||(direction==='credit'?'چک دریافتی':direction==='debt'?'چک پرداختی':''),error};
  }
@@ -468,7 +469,7 @@ function smart(){let field=$('#natural'),t=field.value.trim();if(!t)return toast
  if(a.type==='installment')return specialForm('installment',a);
  if(a.type==='ob')return obForm(a.kind,a);
  if(a.type==='rem')return remForm({title:a.title,when:a.when});
- if(a.type==='settle'){if(a.error)return;if(!a.candidates.length)return toast('چک ثبت‌شده پیدا نشد؛ ابتدا چک را از بخش چک‌ها انتخاب کنید');if(a.candidates.length>1)return modal('<h2>چک موردنظر را انتخاب کنید</h2>'+a.candidates.map(dueRow).join(''));let o=a.candidates[0];return txForm({kind:o.kind==='credit'?'in':'out',cat:o.cat,title:o.title,amount:a.amount||remaining(o),date:a.date,note:a.note,link:o.id})}
+ if(a.type==='settle'){if(a.error)return;if(!a.candidates.length)return toast('چک ثبت‌شده پیدا نشد؛ ابتدا چک را از بخش چک‌ها انتخاب کنید');if(a.candidates.length>1)return modal('<h2>چک موردنظر را انتخاب کنید</h2>'+a.candidates.map(dueRow).join(''));let o=a.candidates[0];return txForm({kind:o.kind==='credit'?'in':'out',cat:o.cat,title:o.title,amount:a.amount,date:a.date,note:a.note,link:o.id})}
  let match=S.ob.filter(o=>o.kind===(a.kind==='in'?'credit':'debt')&&o.cat===a.cat&&a.amount&&remaining(o)>=a.amount);let link=match.length===1&&a.kind!=='transfer'&&!a.unknownKind&&confirm('این مبلغ از مانده «'+match[0].title+'» کسر شود؟')?match[0].id:undefined;txForm({...a,link})
 }
 
