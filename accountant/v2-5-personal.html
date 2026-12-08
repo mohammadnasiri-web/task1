@@ -381,7 +381,7 @@ function startupWait(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
 async function hideStartupSplash(){
  const splash=$('#startup-splash');
  if(startupReduced()){splash.hidden=true;return}
- const remaining=Math.max(0,420-(Date.now()-startupBegan));if(remaining)await startupWait(remaining);
+ const remaining=Math.max(0,780-(Date.now()-startupBegan));if(remaining)await startupWait(remaining);
  splash.classList.add('startup-exit');await startupWait(220);splash.hidden=true;
 }
 async function launchLanguageGate(){
