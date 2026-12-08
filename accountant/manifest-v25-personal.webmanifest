@@ -1,6 +1,6 @@
 {
-  "name": "مدیریت دارایی شخصی",
-  "short_name": "دارایی شخصی",
+  "name": "حسابدار شخصی",
+  "short_name": "حسابدار شخصی",
   "id": "./v2-5-personal.html",
   "start_url": "./v2-5-personal.html",
   "scope": "./",
@@ -11,9 +11,10 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "./asset-icon-180.png",
+      "src": "./apple-touch-icon-v3.png",
       "sizes": "180x180",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "./asset-icon.svg",
