@@ -214,7 +214,7 @@ function appearanceCard(){let selected=currentAppearance();return card('ظاهر
 function setAppearance(k){if(!Object.hasOwn(appearanceNames,k))return;let draft=$('#natural')?.value;return change(()=>{S.appearance=k;S.dark=k==='night'},false).then(()=>{if(draft!==undefined&&$('#natural'))$('#natural').value=draft})}
 function applyAppearance(){let a=currentAppearance();document.documentElement.dataset.appearance=a;document.documentElement.dataset.dark=String(a==='night');let t=$('#theme');t.innerHTML=icon(a==='night'?'moon':'sun');t.setAttribute('aria-label','تغییر ظاهر؛ '+appearanceNames[a]);t.title=appearanceNames[a];let m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',a==='night'?'#15171b':a==='day'?'#edf2f0':'#f4f7f5')}
 
-function settings(){return appearanceCard()+card('راهنمای استفاده',button('مشاهده آموزش سریع','tour','secondary wide'))+card('درباره برنامه','<div class="notice"><strong>حسابدار شخصی · نسخه عمومی ۲.۴</strong><p>وب‌اپ مدیریت هزینه، درآمد، بدهی، طلب و یادآوری با سه ظاهر روز شیشه‌ای، شب شیشه‌ای و کلاسیک. بدون ثبت‌نام و اشتراک اجباری.</p><p>این نسخه حساب کاربری یا همگام‌سازی ابری ندارد. تراکنش‌ها، رسیدها و پیامک‌های واردشده در حافظه محلی همین مرورگر یا وب‌اپ ذخیره می‌شوند و با ارسال لینک به دیگران منتقل نمی‌شوند. هر کاربر جدید با دفتر خالی شروع می‌کند؛ مگر اینکه خودش پشتیبان وارد کند یا قبلاً در همین محیط از نسخه عمومی استفاده کرده باشد.</p><p>پاک کردن داده‌های مرورگر، حذف وب‌اپ یا تعویض گوشی ممکن است باعث از دست رفتن اطلاعات شود. مرتب پشتیبان بگیرید. فایل پشتیبان شامل اطلاعات مالی و اسناد شماست؛ فایل پشتیبان را محرمانه نگه دارید.</p><p>در آیفون، Safari ← اشتراک‌گذاری ← Add to Home Screen؛ اگر گزینه Open as Web App وجود دارد، فعال کنید. در Android از منوی مرورگر گزینه نصب یا افزودن به صفحه اصلی را انتخاب کنید. نصب و عملکرد آفلاین به مرورگر بستگی دارد. پیامک بانکی خودکار نیاز به تنظیم Shortcuts دارد.</p></div>')+shortcutSetup()+card('واحد پول','<label>دفتر مالی فعال</label><select id="currency">'+Object.entries(currencies).map(([k,v])=>'<option value="'+k+'" '+(S.currency===k?'selected':'')+'>'+v+' · '+k+'</option>').join('')+'</select><div class="notice">هر ارز دفتر جداگانه دارد؛ تغییر ارز، مبلغ‌های قبلی را تبدیل یا حذف نمی‌کند. جمع میان ارزها انجام نمی‌شود.</div>')+card('تنظیمات مالی','<label>موجودی اولیه ('+unit()+')</label><input id="opening" inputmode="decimal" value="'+S.opening+'"><label>بودجه ماهانه ('+unit()+')</label><input id="budget" inputmode="decimal" value="'+S.budget+'"><label>آستانه پیامک ('+unit()+')</label><input id="threshold" inputmode="decimal" value="'+S.threshold+'">'+button('ذخیره تنظیمات','saveSettings','primary wide'))+card('امکانات',button('پیامک‌های بانکی','sms','secondary wide')+button('یادآوری‌ها','rem','secondary wide')+button('پشتیبان همراه اسناد','backup','secondary wide')+button('بازیابی پشتیبان','restore','secondary wide')+'<input type="file" id="restoreFile" accept=".json,application/json" hidden><div class="notice">اطلاعات فقط در مرورگر همین دستگاه ذخیره می‌شوند. انتقال به دستگاه دیگر با پشتیبان است؛ هر نسخه داده جدا دارد. نمونه بدون داده واقعی اولیه.</div>')}
+function settings(){return appearanceCard()+card('راهنمای استفاده',button('مشاهده آموزش سریع','tour','secondary wide'))+card('درباره برنامه','<div class="notice"><strong>حسابدار شخصی · نسخه عمومی ۲.۴</strong><p>رایگان، بدون ثبت‌نام و با سه تم.</p><p>داده‌ها محلی‌اند؛ ارسال لینک اطلاعات شما را منتقل نمی‌کند. همگام‌سازی ابری ندارد.</p><p>نصب: Safari ← Share ← Add to Home Screen. در اندروید از منوی مرورگر نصب کنید.</p><p>پشتیبان منظم بگیرید و آن را محرمانه نگه دارید. نصب و استفاده آفلاین به مرورگر بستگی دارد.</p></div>')+shortcutSetup()+card('واحد پول','<label>دفتر مالی فعال</label><select id="currency">'+Object.entries(currencies).map(([k,v])=>'<option value="'+k+'" '+(S.currency===k?'selected':'')+'>'+v+' · '+k+'</option>').join('')+'</select><div class="notice">هر ارز دفتر جداگانه دارد؛ تغییر ارز، مبلغ‌های قبلی را تبدیل یا حذف نمی‌کند. جمع میان ارزها انجام نمی‌شود.</div>')+card('تنظیمات مالی','<label>موجودی اولیه ('+unit()+')</label><input id="opening" inputmode="decimal" value="'+S.opening+'"><label>بودجه ماهانه ('+unit()+')</label><input id="budget" inputmode="decimal" value="'+S.budget+'"><label>آستانه پیامک ('+unit()+')</label><input id="threshold" inputmode="decimal" value="'+S.threshold+'">'+button('ذخیره تنظیمات','saveSettings','primary wide'))+card('امکانات',button('پیامک‌های بانکی','sms','secondary wide')+button('یادآوری‌ها','rem','secondary wide')+button('پشتیبان همراه اسناد','backup','secondary wide')+button('بازیابی پشتیبان','restore','secondary wide')+'<input type="file" id="restoreFile" accept=".json,application/json" hidden><div class="notice">اطلاعات فقط در مرورگر همین دستگاه ذخیره می‌شوند. انتقال به دستگاه دیگر با پشتیبان است؛ هر نسخه داده جدا دارد. نمونه بدون داده واقعی اولیه.</div>')}
 function persianHeaderParts(d=new Date()){const parts=new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-arabext',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).formatToParts(d);const get=t=>parts.find(p=>p.type===t)?.value||'';return {weekday:get('weekday')+'،',day:get('day'),month:get('month'),year:get('year')}}
 function renderHeaderDate(d=new Date()){const p=persianHeaderParts(d);for(const k of ['weekday','day','month','year'])$('#date-'+k).textContent=p[k]}
 function navigation(){return [['home','خانه','home'],['list','تراکنش','list'],['add','ثبت جدید','plus'],['ob','بدهی و طلب','wallet'],['reports','گزارش','chart'],['settings','بیشتر','more']].map(([k,t,i])=>'<button type="button" class="menu-tile nav-tile'+(view===k?' active':'')+'" '+(k==='add'?'data-act="menu"':'data-go="'+k+'"')+(view===k?' aria-current="page"':'')+' aria-label="'+t+'"><span class="menu-icon">'+icon(i)+'</span><span class="menu-label">'+t+'</span></button>').join('')}
@@ -236,20 +236,78 @@ function move(n){let d=new Date(period+'T12:00:00'),key=fm(period);for(let i=0;i
 const acts={tour:()=>startTour(),copyShortcut:()=>copyShortcutField('shortcutPrefix'),copyPattern:()=>copyShortcutField('shortcutRegex'),new:()=>txForm(),receipt:()=>txForm({},true),ob:()=>go('ob'),rem:()=>go('rem'),sms:()=>go('sms'),newdebt:()=>obForm('debt'),newcredit:()=>obForm('credit'),newrem:()=>remForm(),smart,parseSMS,close:()=>$('#modal').close(),menu:()=>modal('<h2>ثبت جدید</h2>'+button('هزینه یا درآمد','new','primary wide')+button('بدهی / قسط','newdebt','secondary wide')+button('طلب از کارفرما','newcredit','secondary wide')+button('رسید / سند','receipt','secondary wide')+button('یادآوری','newrem','secondary wide')),saveSettings:()=>{let a=number($('#opening').value),b=number($('#budget').value),t=number($('#threshold').value);if(![a,b,t].every(validMoney)||b<0||t<0)return toast('مبلغ معتبر وارد کنید');change(()=>Object.assign(S,{opening:a,budget:b,threshold:t}))},backup:()=>download('personal-accountant.json',JSON.stringify(S),'application/json'),restore:()=>$('#restoreFile').click(),csv:()=>{let q=x=>'"'+String(x??'').replace(/^[=+\-@\t\r]/,"'$&").replace(/"/g,'""')+'"';download('accountant-'+S.currency+'.csv','\ufeff'+[['عنوان','نوع','دسته','مبلغ '+unit(),'تاریخ'],...monthly().map(t=>[t.title,t.kind,t.cat,t.amount,fd(t.date)])].map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')},notify:async()=>{if(!('Notification'in window))return toast('این محیط اعلان را پشتیبانی نمی‌کند');try{let p=await Notification.requestPermission();toast(p==='granted'?'مجوز اعلان فعال شد':'مجوز اعلان داده نشد')}catch{toast('اعلان در این محیط در دسترس نیست')}},prev:()=>move(-1),next:()=>move(1)};
 document.addEventListener('change',e=>{if(e.target.id==='currency')switchCurrency(e.target.value)});$('#theme').onclick=()=>{let modes=['day','night','classic'];setAppearance(modes[(modes.indexOf(currentAppearance())+1)%modes.length])};document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let d=b.dataset;if(d.appearanceChoice){e.preventDefault();setAppearance(d.appearanceChoice);return}if(d.act){e.preventDefault();acts[d.act]?.();return}if(d.go)go(d.go);if(d.filter){filter=d.filter;render()}if(d.example){let field=$('#natural');field.value=d.example;field.focus();let i=field.value.indexOf('مبلغ');if(i>=0)field.setSelectionRange(i,i+4);else{let m=field.value.match(/[۰-۹٠-٩0-9]+(?:[.,٬٫][۰-۹٠-٩0-9]+)*(?:\s*(?:میلیون|هزار|میلیارد))?/);if(m)field.setSelectionRange(m.index,m.index+m[0].length);else field.setSelectionRange(field.value.length,field.value.length);}}if(d.tx)txForm(S.tx.find(t=>t.id===d.tx));if(d.ob)obDetail(S.ob.find(o=>o.id===d.ob));if(d.editob){let o=S.ob.find(o=>o.id===d.editob);obForm(o.kind,o)}if(d.settle){let o=S.ob.find(o=>o.id===d.settle);txForm({kind:o.kind==='debt'?'out':'in',cat:o.cat,title:o.title,amount:remaining(o),link:o.id})}if(d.obrem){let o=S.ob.find(o=>o.id===d.obrem);remForm({title:o.title,when:(o.due||today())+'T09:00'})}if(d.pick)$('#'+d.pick).click();if(d.rmf!==undefined){draftFiles.splice(Number(d.rmf),1);showFiles()}if(d.deltx&&confirm('تراکنش حذف شود؟'))change(()=>{S.tx=S.tx.filter(t=>t.id!==d.deltx);for(let s of S.sms)if(s.link===d.deltx){s.status='pending';s.link=null}});if(d.delob){if(S.tx.some(t=>t.link===d.delob))return toast('ابتدا سوابق تسویه را حذف کنید');if(confirm('تعهد حذف شود؟'))change(()=>S.ob=S.ob.filter(o=>o.id!==d.delob))}if(d.resolve){let x=S.sms.find(x=>x.id===d.resolve);txForm({kind:x.kind,amount:x.amount,date:x.date,sms:x.id,cat:x.kind==='in'?incomes.at(-1):expenses.at(-1),note:x.text})}if(d.reopen)change(()=>{let x=S.sms.find(z=>z.id===d.reopen);if(x){x.status='pending';x.link=null}},false);if(d.ignore)change(()=>S.sms.find(x=>x.id===d.ignore).status='ignored',false);if(d.rem)remForm(S.rem.find(x=>x.id===d.rem));if(d.ics)ics(S.rem.find(x=>x.id===d.ics));if(d.done)change(()=>{let r=S.rem.find(x=>x.id===d.done);r.done=!r.done;if(!r.done)r.fired=false},false);if(d.delrem&&confirm('یادآوری حذف شود؟'))change(()=>S.rem=S.rem.filter(x=>x.id!==d.delrem))});
 const tourSteps=[
-{view:'home',selector:'header .header-copy',title:'به حسابدار شخصی خوش آمدید',desc:'نسخه عمومی ۲.۴؛ یک وب‌اپ مدیریت هزینه، درآمد، بدهی، طلب و یادآوری با سه تم ظاهری. بدون ثبت‌نام و اشتراک اجباری. ثبت سریع متن با قواعد تشخیص مبلغ و دسته‌بندی انجام می‌شود.'},
-{view:'home',selector:'header .header-copy',title:'اطلاعات مالی شما خصوصی و محلی است',desc:'اطلاعات در حافظه همین مرورگر یا وب‌اپ ذخیره می‌شود، نه در حساب ابری مشترک. ارسال لینک به دیگران تراکنش‌ها و رسیدهای شما را منتقل نمی‌کند. کاربران جدید دفتر خالی دارند؛ داده‌های قبلی همین محیط ممکن است باقی بماند.'},
-{view:'home',selector:'header .header-copy',title:'نصب روی گوشی و پشتیبان‌گیری',desc:'در Safari از اشتراک‌گذاری، Add to Home Screen را بزنید و در صورت وجود Open as Web App را فعال کنید. در اندروید از منوی مرورگر نصب کنید. پاک شدن حافظه یا حذف برنامه ممکن است اطلاعات را از بین ببرد؛ مرتب از تنظیمات پشتیبان بگیرید. پشتیبان را محرمانه نگه دارید.'},
-{view:'home',selector:'.home-hero',title:'نمای کلی حساب مالی',desc:'اینجا موجودی، درآمد و مخارج ماه را می‌بینید. موجودی اولیه را می‌توانید در تنظیمات وارد کنید.'},
-{view:'home',selector:'.quick-entry',title:'ثبت سریع',desc:'مثلاً بنویسید «بنزین ۳۰۰» یا یکی از میانبرها را بزنید. برنامه مبلغ و دسته را تشخیص می‌دهد؛ قبل از ذخیره آن را بررسی کنید.'},
-{view:'home',selector:'.quick-entry+.actions',title:'ابزارهای روزمره',desc:'هزینه و درآمد، تصویر رسید، بدهی، طلب و یادآوری را مستقیماً از این دکمه‌ها ثبت کنید.'},
-{view:'home',selector:'#nav [data-act="menu"]',title:'ثبت جدید',desc:'از این گزینه برای اضافه کردن انواع تراکنش و تعهد مالی استفاده کنید.'},
-{view:'list',selector:'#nav [data-go="list"]',title:'تراکنش‌ها',desc:'سوابق مالی را جست‌وجو، فیلتر، ویرایش یا حذف کنید.'},
-{view:'ob',selector:'#nav [data-go="ob"]',title:'بدهی و طلب',desc:'اقساط و بدهی‌ها، مطالبات و دریافتی‌ها را ثبت کنید و وضعیت تسویه را دنبال کنید.'},
-{view:'reports',selector:'#nav [data-go="reports"]',title:'گزارش‌های مالی',desc:'درآمد و هزینه ماهانه، دسته‌بندی‌ها و خروجی CSV را در این بخش ببینید.'},
-{view:'settings',selector:'.appearance-grid',title:'ظاهر برنامه',desc:'از میان روز شیشه‌ای، شب شیشه‌ای و کلاسیک، ظاهر دلخواه خود را انتخاب کنید.'},
-{view:'settings',selector:'#currency',title:'واحد پول و تنظیمات',desc:'دفتر مالی ارز دلخواه را انتخاب کنید. در همین صفحه می‌توانید موجودی اولیه، بودجه و آستانه پیامک را تنظیم کنید.'},
-{view:'settings',selector:'#shortcutPrefix',title:'اتصال پیامک بانکی آیفون',desc:'راهنمای اتصال Shortcuts اینجاست. اتصال به پیامک بانکی به تنظیم میانبر در آیفون نیاز دارد.'},
-{view:'settings',selector:'#nav [data-go="settings"]',title:'پشتیبان و راهنما',desc:'از بخش بیشتر، نسخه پشتیبان بگیرید یا همین آموزش را دوباره اجرا کنید. آماده شروع هستید.'}
+  {
+    "view": "home",
+    "selector": "header .header-copy",
+    "title": "۱. نصب وب‌اپ روی گوشی",
+    "desc": "آیفون: Safari ← Share ← Add to Home Screen ← Add. اگر Open as Web App را دیدید، فعال کنید. اندروید: منوی مرورگر ← نصب یا افزودن به صفحه اصلی."
+  },
+  {
+    "view": "home",
+    "selector": "header .header-copy",
+    "title": "حسابدار شخصی ۲.۴",
+    "desc": "مدیریت رایگان دخل‌وخرج، بدهی و طلب؛ بدون ثبت‌نام. اطلاعات فقط روی دستگاه شماست و با ارسال لینک منتقل نمی‌شود."
+  },
+  {
+    "view": "home",
+    "selector": ".home-hero",
+    "title": "داشبورد مالی",
+    "desc": "موجودی، درآمد و هزینه ماه را یکجا ببینید."
+  },
+  {
+    "view": "home",
+    "selector": ".quick-entry",
+    "title": "ثبت سریع",
+    "desc": "بنویسید «بنزین ۳۰۰»؛ مبلغ و دسته پیشنهادی را بررسی و ثبت کنید."
+  },
+  {
+    "view": "home",
+    "selector": ".quick-entry+.actions",
+    "title": "ابزارهای روزمره",
+    "desc": "تراکنش، رسید، بدهی، طلب و یادآوری را ثبت کنید."
+  },
+  {
+    "view": "list",
+    "selector": "#nav [data-go=\"list\"]",
+    "title": "تراکنش‌ها",
+    "desc": "سوابق را جست‌وجو، فیلتر و ویرایش کنید."
+  },
+  {
+    "view": "ob",
+    "selector": "#nav [data-go=\"ob\"]",
+    "title": "بدهی و طلب",
+    "desc": "اقساط، مطالبات و تسویه‌ها را مدیریت کنید."
+  },
+  {
+    "view": "reports",
+    "selector": "#nav [data-go=\"reports\"]",
+    "title": "گزارش‌ها",
+    "desc": "دخل‌وخرج ماهانه و خروجی اکسل CSV."
+  },
+  {
+    "view": "settings",
+    "selector": ".appearance-grid",
+    "title": "ظاهر برنامه",
+    "desc": "روز شیشه‌ای، شب شیشه‌ای یا کلاسیک را انتخاب کنید."
+  },
+  {
+    "view": "settings",
+    "selector": "#currency",
+    "title": "تنظیمات مالی",
+    "desc": "ارز، موجودی اولیه و بودجه را تعیین کنید."
+  },
+  {
+    "view": "settings",
+    "selector": "#shortcutPrefix",
+    "title": "پیامک بانکی",
+    "desc": "اتصال خودکار آیفون نیاز به تنظیم Shortcuts دارد."
+  },
+  {
+    "view": "settings",
+    "selector": "#nav [data-go=\"settings\"]",
+    "title": "پشتیبان‌گیری",
+    "desc": "مرتب پشتیبان بگیرید؛ حذف داده‌های مرورگر ممکن است سوابق را پاک کند. فایل پشتیبان را محرمانه نگه دارید."
+  }
 ];
 let tourIndex=-1,tourOrigin='home',tourFocusBefore=null,tourFrame=0,tourRestoreInert=[];
 function shouldShowTour(state=S){return state.tourSeen!==true}
