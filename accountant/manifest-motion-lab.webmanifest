@@ -1,0 +1,25 @@
+{
+  "name": "مدیریت دارایی شخصی · آزمایشی Motion",
+  "short_name": "دارایی Motion",
+  "id": "./motion-lab.html",
+  "start_url": "./motion-lab.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#edf2f0",
+  "theme_color": "#205747",
+  "lang": "fa",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "./asset-icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./asset-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
