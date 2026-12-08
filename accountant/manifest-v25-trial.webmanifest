@@ -1,0 +1,26 @@
+{
+  "name": "حسابدار شخصی · آزمایشی",
+  "short_name": "حسابدار آزمایشی",
+  "id": "./v2-5-trial.html",
+  "start_url": "./v2-5-trial.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#edf2f0",
+  "theme_color": "#205747",
+  "lang": "fa",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "./apple-touch-icon-v3.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./asset-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
