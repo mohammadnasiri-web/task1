@@ -981,7 +981,8 @@ function understandArabic(text,now=today()){
  const money=arabicAmount(clean),amount=money.amount;
  const rec=/استلمت|استلمنا|تلقيت|قبضت|اخذت|وصلني|استلام|وارد|مقبوض|اعطاني|اعطاني|دفع لي|حول لي|من\s+.+?\s+(?:استلمت|اخذت)/.test(s);
  const pay=/دفعت|دفعنا|اعطيت|اعطينا|اصدرت|حررت|صادر|مدفوع|سددت|اشتريت|ادفع|سوف ادفع/.test(s);
- const partyMatch=s.match(/(?:^|\s)(?:من|الي|لـ)\s+([\p{L}]+(?:\s+[\p{L}]+)?)(?=\s+(?:بقيمة|بمبلغ|قيمته|ب|استلمت|اخذت|\d)|$)/u);
+ const partyText=clean.replace(/\s+/g,' ').trim();
+ const partyMatch=partyText.match(/(?:^|\s)(?:من|الي|لـ|ل)\s+([\p{L}]+(?:\s+(?!بقيمة|بمبلغ|قيمته|ب|مبلغ|درهم|استلمت|اخذت|دفعت|اعطيت|شيك|الشيك|غدا|اليوم|امس)[\p{L}]+){0,2})(?=\s+(?:بقيمة|بمبلغ|قيمته|ب|مبلغ|\d|استلمت|اخذت|دفعت|اعطيت|شيك|الشيك)|$)/u)||partyText.match(/(?:^|\s)(?:شيك|الشيك|صك)\s+ل([\p{L}]+(?:\s+(?!بقيمة|بمبلغ|قيمته|ب|مبلغ|درهم)[\p{L}]+)?)(?=\s+(?:بقيمة|بمبلغ|قيمته|ب|مبلغ|\d)|$)/u);
  const party=partyMatch?partyMatch[1].trim():'';
  let error=money.error||dateError;
  if(check){
