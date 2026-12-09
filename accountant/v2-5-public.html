@@ -147,7 +147,7 @@ html[data-appearance=night] .hero .debt-tone{color:#ffd08a}
 @media(prefers-reduced-motion:reduce){#tour-focus,#tour-progress i{transition:none}}
 
 /* Home-only floating interactive help launcher */
-#home-tour-launcher{position:fixed;inset-inline-end:max(12px,calc((100vw - 650px)/2));bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:19;width:68px;height:64px;display:grid;place-items:center;padding:4px;border-radius:20px;border:1px solid #a1cdbd;background:linear-gradient(145deg,#d8f1e6,#85bfa6);color:var(--on);box-shadow:0 5px 16px #143c3038,inset 0 1px 1px #ffffff80;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#home-tour-launcher{position:fixed;inset-inline-end:max(12px,calc((100vw - 650px)/2));bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:19;width:68px;height:64px;display:grid;place-items:center;padding:0;border-radius:0;border:0;background:transparent;color:var(--on);box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #home-tour-launcher svg{width:60px;height:54px;display:block;pointer-events:none}
 #home-tour-launcher:active{transform:scale(.94)}
 #home-tour-launcher[hidden],body.language-gated #home-tour-launcher,body.tour-running #home-tour-launcher{display:none!important}
@@ -171,8 +171,8 @@ html:is([data-appearance=day],[data-appearance=night]) #tour-consent{background:
 .tour-invite-head{display:flex;align-items:center;gap:9px}
 #tour-consent h2{font-size:13px;margin:0 0 2px}
 #tour-consent p{font-size:11px;line-height:1.55;color:var(--muted);margin:0}
-#tour-consent .tour-welcome-icon{display:grid;place-items:center;flex:0 0 33px;width:33px;height:33px;border-radius:10px;background:var(--soft);color:var(--green);border:1px solid var(--line)}
-#tour-consent .tour-welcome-icon svg{width:19px;height:19px}
+#tour-consent .tour-welcome-icon{display:grid;place-items:center;flex:0 0 54px;width:54px;height:48px;border:0;background:transparent;box-shadow:none}
+#tour-consent .tour-welcome-icon svg{width:54px;height:46px}
 .tour-consent-buttons{display:grid;grid-template-columns: minmax(0,1fr) auto;gap:7px;margin-top:8px}
 #tour-consent button{min-height:44px;font-size:11px;padding:5px 10px;margin:0;border-radius:12px}
 
@@ -732,10 +732,10 @@ function offlineStatus(t){offlineState=t;let el=$('#offline-status');if(el)el.te
 async function startOffline(){
  if(!window.isSecureContext||!('serviceWorker'in navigator)||!('caches'in window)){offlineStatus('آفلاین در این میزبان یا مرورگر در دسترس نیست.');return}
  try{
-  const reg=await navigator.serviceWorker.register('./sw-v25.js',{scope:'./'});
+  const reg=await navigator.serviceWorker.register('./sw-v25.js?rev=18',{scope:'./',updateViaCache:'none'});
   const probe=async()=>{let path=new URL(location.pathname,location.origin).href;let cached=await caches.match(path);offlineStatus(reg.active&&cached&&navigator.serviceWorker.controller?.scriptURL===reg.active.scriptURL?'حافظه آفلاین آماده است؛ نصب روی آیفون را جداگانه امتحان کنید.':'حافظه آفلاین هنوز آماده نیست؛ اتصال اینترنت را حفظ کنید.')};
   const watch=w=>{if(w)w.addEventListener('statechange',()=>{if(w.state==='activated')probe().catch(()=>offlineStatus('آفلاین در این میزبان یا مرورگر در دسترس نیست.'))})};
-  watch(reg.installing);watch(reg.waiting);navigator.serviceWorker.addEventListener('controllerchange',()=>probe().catch(()=>{}));await probe()
+  reg.update().catch(()=>{});watch(reg.installing);watch(reg.waiting);navigator.serviceWorker.addEventListener('controllerchange',()=>probe().catch(()=>{}));await probe()
  }catch{offlineStatus('آفلاین در این میزبان یا مرورگر در دسترس نیست.')}
 }
 
