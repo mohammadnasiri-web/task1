@@ -1,7 +1,7 @@
 /* Scope-limited offline shell. Financial data stays in IndexedDB/localStorage. */
 const SCOPE=self.registration.scope;
 const PREFIX='personal-finance-v25-shell:' + SCOPE + ':';
-const CACHE=PREFIX+'6';
+const CACHE=PREFIX+'7';
 const CORE=['v2-5-personal.html','v2-5-public.html','v2-5-trial.html','manifest-v25-trial.webmanifest','manifest-v25-personal.webmanifest','manifest-v25-public.webmanifest','asset-icon-180.png','asset-icon.svg','apple-touch-icon-v3.png','apple-touch-icon.png'].map(p=>new URL(p,SCOPE).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(CORE);await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith(PREFIX)&&name!==CACHE)await caches.delete(name);await self.clients.claim()})()));
