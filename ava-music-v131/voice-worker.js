@@ -1,0 +1,4 @@
+import {pipeline,env} from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+env.allowLocalModels=false;env.useBrowserCache=true;env.backends.onnx.wasm.numThreads=1;
+let pipe=null,model=null;
+self.onmessage=async({data:d})=>{try{let m=d.language==="fa-IR"?"armantee/whisper-base-persian-onnx":"Xenova/whisper-tiny.en";if(m!==model||!pipe){if(pipe){await pipe.dispose();pipe=null}model=null;pipe=await pipeline("automatic-speech-recognition",m,{device:"wasm",dtype:"q8",progress_callback:p=>self.postMessage({type:"progress",status:p.status,file:p.file,progress:p.progress})});model=m}self.postMessage({type:"processing"});let output=await pipe(d.audio,{task:"transcribe",...(d.language==="fa-IR"?{language:"persian"}:{})});self.postMessage({type:"result",text:String(output.text||"").trim()})}catch(e){self.postMessage({type:"error",message:String(e.message||e)})}};
