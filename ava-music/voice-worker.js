@@ -1,13 +1,24 @@
-// AVA 1.4: staged runtime/model diagnostics, private on-device inference.
-const runtimes=["https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1","https://unpkg.com/@huggingface/transformers@3.8.1/dist/transformers.min.js"];
-let runtime,pipe,model,busy=false;
+// AVA 1.5: same-origin assets first, remote fallback, private local inference.
+const root=new URL("./",self.location.href), vendor=new URL("vendor/",root).href;
+const runtimes=[vendor+"transformers.min.js","https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js","https://unpkg.com/@huggingface/transformers@3.8.1/dist/transformers.min.js"];
+let runtime,pipe,model,busy=false,lastFetch="";
 const send=(type,data={})=>self.postMessage({type,...data});
+const originalFetch=self.fetch.bind(self);
+self.fetch=async(input,init)=>{try{const r=await originalFetch(input,init);if(!r.ok)lastFetch=r.status+" "+new URL(r.url||String(input),root).pathname;return r}catch(e){let u;try{u=new URL(typeof input==="string"?input:input.url||String(input),root);lastFetch=u.host+u.pathname}catch{}throw e}};
+async function available(url){try{const r=await originalFetch(url,{method:"HEAD",cache:"no-cache"});return r.ok&&!String(r.headers.get("content-type")).includes("text/html")}catch{return false}}
 async function getRuntime(){
  if(runtime)return runtime;
  let errors=[];
  for(const url of runtimes){
-  try{send("stage",{message:"Loading voice runtime…"});let lib=await import(url);if(!lib.pipeline)throw Error("Missing pipeline");lib.env.allowLocalModels=false;lib.env.useBrowserCache=true;lib.env.backends.onnx.wasm.numThreads=1;runtime=lib;return lib}
-  catch(e){errors.push(String(e.message||e))}
+  try{if(url.startsWith(vendor)&&!await available(url))continue;
+   send("stage",{message:url.startsWith(vendor)?"Loading AVA voice runtime…":"Loading backup voice runtime…"});
+   const lib=await import(url);if(!lib.pipeline)throw Error("Missing pipeline");
+   lib.env.allowLocalModels=true;lib.env.localModelPath=new URL("models/",root).href;
+   lib.env.allowRemoteModels=true;lib.env.useBrowserCache=true;
+   lib.env.backends.onnx.wasm.numThreads=1;lib.env.backends.onnx.wasm.proxy=false;
+   lib.env.backends.onnx.wasm.wasmPaths=new URL("./",url).href;
+   runtime=lib;return lib;
+  }catch(e){errors.push(String(e.message||e))}
  }
  throw Error("Runtime download: "+errors.join(" / "));
 }
@@ -15,25 +26,26 @@ self.onmessage=async({data:d})=>{
  if(busy)return;busy=true;
  try{
   const lib=await getRuntime(),fa=d.language==="fa-IR";
-  const candidates=fa?["armantee/whisper-base-persian-onnx","Xenova/whisper-tiny"]:["Xenova/whisper-tiny.en"];
-  if(pipe&&candidates.includes(model)){candidates.splice(candidates.indexOf(model),1);candidates.unshift(model)}
+  const tiny="Xenova/whisper-tiny";
+  const local=await available(new URL("models/"+tiny+"/config.json",root).href);
+  const candidates=[...(local?[{id:tiny,local:true}]:[]),{id:tiny,local:false},...(fa?[{id:"armantee/whisper-base-persian-onnx",local:false}]:[])];
+  if(pipe){const n=candidates.findIndex(c=>model===c.id+":"+c.local);if(n>0)candidates.unshift(candidates.splice(n,1)[0])}
   let errors=[];
-  for(const m of candidates){
+  for(const c of candidates){
+   const key=c.id+":"+c.local;lastFetch="";
    try{
-    if(!pipe||model!==m){
+    if(!pipe||model!==key){
      if(pipe)try{await pipe.dispose()}catch{}
      pipe=null;model=null;
-     send("stage",{message:m.includes("base-persian")?"Loading Persian voice model…":"Loading lightweight voice model…"});
-     pipe=await lib.pipeline("automatic-speech-recognition",m,{device:"wasm",dtype:"q8",progress_callback:p=>send("progress",{status:p.status,file:p.file,progress:p.progress})});
-     model=m;
+     lib.env.allowRemoteModels=!c.local;lib.env.allowLocalModels=c.local;
+     send("stage",{message:c.local?"Loading voice model from AVA…":"Loading backup voice model…"});
+     pipe=await lib.pipeline("automatic-speech-recognition",c.id,{device:"wasm",dtype:"q8",local_files_only:c.local,progress_callback:p=>send("progress",{status:p.status,file:p.file,progress:p.progress})});
+     model=key;
     }
     send("processing");
-    const out=await pipe(d.audio,{...(fa?{language:"persian",task:"transcribe"}:{}),return_timestamps:false});
-    send("result",{text:String(out.text||"").trim(),model});return;
-   }catch(e){
-    errors.push(m+": "+String(e.message||e));if(pipe)try{await pipe.dispose()}catch{}pipe=null;model=null;
-    if(candidates.indexOf(m)<candidates.length-1)send("stage",{message:"First model unavailable. Trying lighter model with the same recording…"});
-   }
+    const out=await pipe(d.audio,{language:fa?"persian":"english",task:"transcribe",return_timestamps:false});
+    send("result",{text:String(out.text||"").trim(),model:c.id});return;
+   }catch(e){errors.push((c.local?"AVA":"Remote")+" "+c.id+": "+String(e.message||e)+(lastFetch?" ["+lastFetch+"]":""));if(pipe)try{await pipe.dispose()}catch{}pipe=null;model=null;}
   }
   throw Error(errors.join(" / "));
  }catch(e){send("error",{message:String(e.message||e)})}finally{busy=false}
