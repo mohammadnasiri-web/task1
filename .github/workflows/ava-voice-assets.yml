@@ -1,0 +1,39 @@
+name: AVA voice assets
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ava-voice-assets.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned runtime and multilingual model
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ava-music/vendor ava-music/models/Xenova/whisper-tiny/onnx
+          cd ava-music
+          npm pack @huggingface/transformers@3.8.1 --silent
+          tar -xzf huggingface-transformers-3.8.1.tgz --strip-components=2 -C vendor package/dist/transformers.min.js package/dist/ort-wasm-simd-threaded.jsep.mjs package/dist/ort-wasm-simd-threaded.jsep.wasm
+          tar -xOzf huggingface-transformers-3.8.1.tgz package/LICENSE > vendor/LICENSE
+          rm huggingface-transformers-3.8.1.tgz
+          cd models/Xenova/whisper-tiny
+          for file in config.json generation_config.json preprocessor_config.json tokenizer.json tokenizer_config.json special_tokens_map.json README.md onnx/encoder_model_quantized.onnx onnx/decoder_model_merged_quantized.onnx; do
+            curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 -o "$file" "https://huggingface.co/Xenova/whisper-tiny/resolve/5332fcc/$file"
+          done
+          test "$(wc -c < onnx/encoder_model_quantized.onnx)" -gt 9000000
+          test "$(wc -c < onnx/decoder_model_merged_quantized.onnx)" -gt 30000000
+      - name: Publish assets to main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add ava-music/vendor ava-music/models
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'AVA: vendor multilingual Whisper and WASM runtime'
+          git pull --rebase origin main
+          git push origin HEAD:main
