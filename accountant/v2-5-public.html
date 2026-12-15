@@ -663,49 +663,78 @@ function reportFullCSV(){
 
 
 const shortcutPattern='(?:برداشت|خرید|واریز|بدهکار|بستانکار)[ \\t]*[:：]?[ \\t]*[۰-۹٠-٩0-9][۰-۹٠-٩0-9,٬ ]{0,22}(?:[ \\t]*(?:ریال|تومان|تومن))?';
+function normalizeSmsSender(value){
+ const sender=digits(String(value??'')).trim().toLowerCase()
+ if(/^\+?[0-9][0-9 ()-]*$/.test(sender))return sender.replace(/[ ()-]/g,'').slice(0,40)
+ return sender.slice(0,40)
+}
+function bankAutomationDecision(rule,p){
+ if(!rule?.enabled)return 'disabled'
+ if(!p.sender||p.sender!==rule.sender)return 'sender'
+ if(p.amount<=rule.minimum)return 'below'
+ return null
+}
 function shortcutPayload(hash){
   try{
     const q=Object.fromEntries(hash.replace(/^#/,'').split('&').map(x=>{let i=x.indexOf('=');return [x.slice(0,i),decodeURIComponent(x.slice(i+1))]}));
-    const raw=digits(q.bank||'').trim(), event=q.event||'';
+    const raw=digits(q.bank||'').trim(),event=q.event||'',sender=normalizeSmsSender(q.sender);
     const m=raw.match(/^(برداشت|خرید|واریز|بدهکار|بستانکار)\s*[:：]?\s*([0-9][0-9,٬ ]{0,22})\s*(ریال|تومان|تومن)?$/);
     if(!m||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:?\d{2})$/.test(event))return null;
     const d=new Date(event), rawAmount=Number(m[2].replace(/[,٬ ]/g,''));
     const amount=m[3]==='تومان'||m[3]==='تومن'?rawAmount:rawAmount/10;
     if(!Number.isFinite(+d)||+d>Date.now()+300000||!Number.isSafeInteger(amount)||amount<=0)return null;
     const kind=/واریز|بستانکار/.test(m[1])?'in':'out';
-    return {kind,amount,date:iso(d),event:'ios:'+d.toISOString()+':'+kind+':'+amount,text:'میانبر آیفون · '+(kind==='in'?'واریز':'برداشت')+' '+num(amount)+' تومان'};
+    return {kind,amount,sender,date:iso(d),event:'ios:'+d.toISOString()+':'+kind+':'+amount,text:'میانبر آیفون · '+(kind==='in'?'واریز':'برداشت')+' '+num(amount)+' تومان'};
   }catch{return null}
 }
-function shortcutDecision(b,p){
+function shortcutDecision(b,p,rule){
+  const rejection=bankAutomationDecision(rule,p)
+  if(rejection)return {result:rejection}
   if(b.sms.some(x=>x.event===p.event))return {result:'duplicate'};
-  if(p.amount<=b.threshold)return {result:'below'};
+
   const matches=b.tx.filter(t=>t.kind===p.kind&&t.amount===p.amount&&t.date===p.date&&!b.sms.some(z=>z.link===t.id));
   const row={...p,id:p.event,status:matches.length===1?'matched':'pending',link:matches.length===1?matches[0].id:null};
   return {result:row.status,row};
 }
 function shortcutSetup(){
  if(currentLanguage()==='ar')return card('اتصال Shortcuts آیفون','<div class="notice" lang="ar" dir="rtl" data-no-translate>الربط التلقائي الحالي مخصص للرسائل المصرفية الإيرانية ودفتر التومان. للدرهم الإماراتي، استخدم إدخال الرسائل المصرفية يدوياً في قسم الرسائل أدناه.</div>');
-  const url=location.origin+location.pathname+'#bank=';
-  return card('اتصال Shortcuts آیفون','<div class="notice">بدون پنل پیامک؛ فقط نوع، مبلغ و زمان به دفتر تومان منتقل می‌شود. هیچ پیامک کامل یا رمز بانکی را وارد URL نکنید.</div><label>پیشوند URL میانبر</label><input readonly id="shortcutPrefix" dir="ltr" value="'+esc(url)+'">'+button('کپی پیشوند اتصال','copyShortcut','secondary wide')+'<details style="margin-top:12px"><summary>مراحل تنظیم در آیفون</summary><p class="muted">Automation ← Message ← فرستنده بانک ← Run Immediately. با Match Text فقط نوع و مبلغ را جدا کنید؛ اگر نتیجه خالی بود Stop This Shortcut. اولین نتیجه را URL Encode کنید. Current Date را با Format Date روی ISO 8601 قرار دهید و URL Encode کنید. سپس Text را از پیشوند بالا + مبلغ رمزگذاری‌شده + &amp;event= + زمان رمزگذاری‌شده بسازید و Open URLs را اجرا کنید.</p><label>الگوی Match Text</label><textarea readonly dir="ltr" rows="3" id="shortcutRegex" data-no-translate>'+esc(shortcutPattern)+'</textarea>'+button('کپی الگوی تشخیص','copyPattern','secondary wide')+'</details><div class="notice">باز شدن Safari در حالت قفل و اشتراک ذخیره با نسخه نصب‌شده روی Home Screen تضمین نیست. تطبیق مبلغ و روز قطعی نیست؛ موارد تطبیق‌یافته را بررسی کنید.</div>');
+  const rule=S.bankAutomation||{enabled:false,sender:'',minimum:200000}
+  const url=location.origin+location.pathname+'#bank='
+  const suffix='&sender='+encodeURIComponent(rule.sender)
+  return '<div class="finance-guide" lang="fa" dir="rtl" data-no-translate>'+card('پیامک بانکی اختیاری','<form id="bank-automation"><label><input type="checkbox" name="enabled" '+(rule.enabled?'checked':'')+'> دریافت از اتوماسیون آیفون</label><label>فرستندهٔ مجاز</label><input name="sender" dir="ltr" maxlength="40" placeholder="شماره یا شناسهٔ واقعی فرستنده" value="'+esc(rule.sender)+'"><label>فقط مبلغ بالاتر از (تومان)</label><input name="minimum" type="number" inputmode="numeric" min="0" max="9007199254740991" step="1" required value="'+esc(rule.minimum)+'"><button type="submit" class="primary wide">ذخیرهٔ فیلتر</button></form><p class="notice">مثلاً فرستندهٔ واقعی پاسارگاد را از Messages بردارید و آستانه را روی ۲۰۰٬۰۰۰ تومان بگذارید. دقیقاً ۲۰۰٬۰۰۰ تومان از فیلتر رد نمی‌شود. موارد جدید برای بررسی می‌آیند.</p><details><summary>تنظیم اتوماسیون آیفون</summary><ol><li>در Shortcuts، بخش Automation، گزینهٔ Message را انتخاب کنید. Sender را روی همان فرستندهٔ بانک بگذارید و اگر Run Immediately در دسترس است آن را انتخاب کنید.</li><li>با Match Text فقط نوع و مبلغ را جدا کنید. اگر نتیجه خالی است، Stop This Shortcut. نتیجهٔ اول و تاریخ دریافت پیام را پس از تبدیل به ISO 8601 جداگانه با URL Encode آماده کنید. اگر تاریخ دریافت در ورودی در دسترس نیست از Current Date استفاده کنید.</li><li>در Text این قسمت‌ها را به‌ترتیب بگذارید. پیشوند زیر، نوع و مبلغ کدگذاری‌شده، <bdi>&amp;event=</bdi>، تاریخ کدگذاری‌شده و پسوند فرستنده. سپس Open URLs را اضافه کنید. شماره را در خود اتوماسیون هم بررسی کنید. وب‌اپ فقط شناسه‌ای را می‌بیند که Shortcuts در URL فرستاده است.</li></ol><label>پیشوند URL</label><input readonly id="shortcutPrefix" dir="ltr" value="'+esc(url)+'">'+button('کپی پیشوند','copyShortcut','secondary wide')+'<label>پسوند فرستنده پس از ذخیرهٔ فیلتر</label><input readonly id="shortcutSender" dir="ltr" value="'+esc(suffix)+'">'+button('کپی پسوند','copyShortcutSender','secondary wide')+'<label>الگوی Match Text</label><textarea readonly dir="ltr" rows="3" id="shortcutRegex">'+esc(shortcutPattern)+'</textarea>'+button('کپی الگوی تشخیص','copyPattern','secondary wide')+'<p>متن کامل پیامک یا رمز بانکی را وارد URL نکنید. باز شدن وب‌اپ از اتوماسیون در حالت قفل و اشتراک فضای ذخیره‌سازی Safari با نسخهٔ صفحهٔ اصلی باید روی دستگاه بررسی شود.</p></details>')+'</div>';
+
 }
 async function importShortcut(){
   if(!location.hash.startsWith('#bank=')||busy)return;
   const p=shortcutPayload(location.hash);
+  history.replaceState(null,'',location.pathname+location.search);
   if(!p){toast('ورودی میانبر معتبر نیست؛ نوع، مبلغ و زمان را بررسی کنید');return;}
   const old=structuredClone(S);busy=true;
   try{
     let priorCurrency=S.currency;fxSwitch('IRT');let b=S;
-    const decision=shortcutDecision(b,p);
+    const decision=shortcutDecision(b,p,S.bankAutomation);
     if(decision.row)b.sms.push(decision.row);
     if(priorCurrency!=='IRT')fxSwitch(priorCurrency);
-    await persist();
-    history.replaceState(null,'',location.pathname+location.search);
+    if(decision.row){
+      await persist();
+      void financeShowNotification(v23Text('یک پیامک بانکی برای بررسی دارید.','A bank message is ready for review.'),'finance-bank-'+p.event);
+    }
     view='sms';render();
-    toast(({duplicate:'این پیامک قبلاً بررسی شده',below:'مبلغ از آستانه بیشتر نیست',matched:'تراکنش مشابه پیدا شد؛ تطبیق را بررسی کنید',pending:'پیامک جدید؛ علت پرداخت یا دریافت را ثبت کنید'})[decision.result]);
+    toast(({disabled:'دریافت پیامک از اتوماسیون خاموش است',sender:'فرستنده در فیلتر پیامک مجاز نیست',duplicate:'این پیامک قبلاً بررسی شده',below:'مبلغ از آستانه بیشتر نیست',matched:'تراکنش مشابه پیدا شد؛ تطبیق را بررسی کنید',pending:'پیامک جدید؛ علت پرداخت یا دریافت را ثبت کنید'})[decision.result]);
   }catch{S=old;toast('ذخیره پیامک ناموفق بود؛ دوباره تلاش کنید')}finally{busy=false}
 }
 async function copyShortcutField(id){let f=$('#'+id);if(!f)return;try{await navigator.clipboard.writeText(f.value);toast('کپی شد')}catch{f.focus();f.select();toast('متن انتخاب شد؛ کپی کنید')}}
 
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='bank-automation')return
+ e.preventDefault()
+ const form=new FormData(e.target)
+ const rule={enabled:form.has('enabled'),sender:normalizeSmsSender(form.get('sender')),minimum:Number(form.get('minimum'))}
+ if(!Number.isSafeInteger(rule.minimum)||rule.minimum<0||rule.enabled&&!rule.sender){
+  return toast('فرستنده و آستانهٔ معتبر وارد کنید.')
+ }
+ change(()=>{S.bankAutomation=rule},false)
+})
 function smsView(){return shortcutSetup()+card('پیامک بانکی','<textarea id="smsText" rows="4" placeholder="'+(currentLanguage()==='ar'?'خصم 100 درهم':'برداشت: 8,000,000 ریال')+'"></textarea>'+button('بررسی پیامک','parseSMS','primary wide')+'<div class="notice">پیامک را وارد کنید. مبالغ بالاتر از '+cash(S.threshold)+' بررسی می‌شوند؛ واحد پیش‌فرض پیامک '+(['IRT','IRR'].includes(S.currency)?'ریال':unit())+' است. این نسخه دسترسی مستقیم به صندوق پیامک ندارد.</div>')+card('نیازمند توضیح',S.sms.filter(x=>x.status==='pending').map(x=>'<div class="entry"><div class="meta"><strong>'+cash(x.amount)+'</strong><small data-no-translate>'+esc(x.text.slice(0,150))+'</small><div class="row"><button class="primary" data-resolve="'+esc(x.id)+'">ثبت علت</button><button class="secondary" data-ignore="'+esc(x.id)+'">نادیده بگیر</button></div></div></div>').join('')||empty('موردی برای بررسی نیست'))+card('تطبیق‌شده',S.sms.filter(x=>x.status==='matched').map(x=>'<div class="entry"><div class="meta"><strong>'+cash(x.amount)+'</strong><small data-no-translate>'+esc(x.text.slice(0,150))+'</small><button class="secondary" data-reopen="'+esc(x.id)+'">اصلاح تطبیق</button></div></div>').join('')||empty('هنوز موردی تطبیق نشده'))}
 function reminders(){return v23BillsCard()+v23Card()+card('یادآوری‌ها',button('یادآوری جدید','newrem','primary wide')+S.rem.map(x=>'<div class="entry"><div class="meta"><strong data-no-translate>'+esc(displayTitle(x.title))+'</strong><small>'+fd(x.when.slice(0,10))+' · '+esc(x.when.slice(11,16))+' · '+(x.done?'انجام شده':'در انتظار')+'</small><div class="row"><button class="secondary" data-ics="'+esc(x.id)+'">تقویم گوشی</button><button class="secondary" data-rem="'+esc(x.id)+'">ویرایش</button><button class="secondary" data-done="'+esc(x.id)+'">'+(x.done?'بازگشایی':'انجام شد')+'</button></div></div></div>').join('')+button(v23Text('فعال‌سازی آلارم آیفون','Set up iPhone alarms'),'v23alarmhelp','primary wide')+'<div class="notice" data-no-translate>'+v23Text('برای آلارم هنگام بسته بودن برنامه، یادآوری را به Apple Reminders بفرست. مجوز اعلان مرورگر لازم نیست.','For alerts while the app is closed, send reminders to Apple Reminders. Browser notification permission is not required.')+'</div>')}
 
@@ -722,7 +751,7 @@ function offlineStatus(t){offlineState=t;let el=$('#offline-status');if(el)el.te
 async function startOffline(){
  if(!window.isSecureContext||!('serviceWorker'in navigator)||!('caches'in window)){offlineStatus('آفلاین در این میزبان یا مرورگر در دسترس نیست.');return}
  try{
-  const reg=await navigator.serviceWorker.register('./sw-v25.js?rev=241',{scope:'./',updateViaCache:'none'});
+  const reg=await navigator.serviceWorker.register('./sw-v25.js?rev=242',{scope:'./',updateViaCache:'none'});
   const probe=async()=>{let path=new URL(location.pathname,location.origin).href;let cached=await caches.match(path);offlineStatus(reg.active&&cached&&navigator.serviceWorker.controller?.scriptURL===reg.active.scriptURL?'حافظه آفلاین آماده است؛ نصب روی آیفون را جداگانه امتحان کنید.':'حافظه آفلاین هنوز آماده نیست؛ اتصال اینترنت را حفظ کنید.')};
   const watch=w=>{if(w)w.addEventListener('statechange',()=>{if(w.state==='activated')probe().catch(()=>offlineStatus('آفلاین در این میزبان یا مرورگر در دسترس نیست.'))})};
   reg.update().catch(()=>{});watch(reg.installing);watch(reg.waiting);navigator.serviceWorker.addEventListener('controllerchange',()=>probe().catch(()=>{}));await probe()
@@ -1453,7 +1482,7 @@ function v23BillForm(x={}){
  const days=count===1?[day]:installmentDates(day,count);if(days.some(d=>!strictISO(d)))return toast(v23Text('تاریخ نامعتبر','Invalid date'));
  return change(()=>{S.v23Bills=v23BillList().filter(z=>z.id!==x.id).concat(days.map((due,i)=>({id:x.id||uid(),title,due,done:false})));view='rem'})}
 }
-acts.v23alarmhelp=()=>{modal('<h2>'+v23Text('فعال‌سازی آلارم آیفون','Set up iPhone alarms')+'</h2><div data-no-translate><p>'+v23Text('پس از نصب نسخهٔ امضاشدهٔ Finance V23 Sync، اتصال را بررسی کن. سپس یادآوری آزمایشی را به آیفون ارسال کن و در Reminders زمان و گزینه Urgent را بررسی کن.','Install the signed Finance V23 Sync shortcut when available. Send a test reminder and verify its time and Urgent setting in Reminders.')+'</p>'+v23Guide()+button(v23Text('آزمایش اتصال (۵ دقیقه)','Test connection (5 min)'),'v23test','primary wide')+button(v23Text('ارسال یادآوری‌ها به آیفون','Send reminders to iPhone'),'v23sync','secondary wide')+'</div>');const d=$('#modal details');if(d)d.open=true};acts.v23sync=v23Sync;acts.v23copy=v23Copy;acts.v23test=v23Test;acts.v23ics=v23ICS;acts.financeNotifyTest=financeNotificationTest;acts.financeCalendarTest=financeCalendarTest;acts.v23bill=()=>v23BillForm();
+acts.v23alarmhelp=()=>{modal('<h2>'+v23Text('فعال‌سازی آلارم آیفون','Set up iPhone alarms')+'</h2><div data-no-translate><p>'+v23Text('پس از نصب نسخهٔ امضاشدهٔ Finance V23 Sync، اتصال را بررسی کن. سپس یادآوری آزمایشی را به آیفون ارسال کن و در Reminders زمان و گزینه Urgent را بررسی کن.','Install the signed Finance V23 Sync shortcut when available. Send a test reminder and verify its time and Urgent setting in Reminders.')+'</p>'+v23Guide()+button(v23Text('آزمایش اتصال (۵ دقیقه)','Test connection (5 min)'),'v23test','primary wide')+button(v23Text('ارسال یادآوری‌ها به آیفون','Send reminders to iPhone'),'v23sync','secondary wide')+'</div>');const d=$('#modal details');if(d)d.open=true};acts.v23sync=v23Sync;acts.v23copy=v23Copy;acts.v23test=v23Test;acts.v23ics=v23ICS;acts.financeNotifyTest=financeNotificationTest;acts.copyShortcutSender=()=>copyShortcutField('shortcutSender');acts.financeCalendarTest=financeCalendarTest;acts.v23bill=()=>v23BillForm();
 document.addEventListener('submit',e=>{if(e.target.id!=='v23-settings')return;e.preventDefault();const f=new FormData(e.target);const time=f.get('time');if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return;change(()=>{S.v23Prefs={bridge:f.has('bridge'),checks:f.has('checks'),bills:f.has('bills'),loans:f.has('loans'),urgent:f.has('urgent'),time}},false)});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const {v23Paid,v23Edit,v23Delete}=b.dataset;if(v23Edit){const x=v23BillList().find(z=>z.id===v23Edit);if(x)v23BillForm(x)}if(v23Paid)change(()=>{const x=v23BillList().find(z=>z.id===v23Paid);if(x)x.done=true});if(v23Delete&&confirm(v23Text('این سررسید حذف شود؟','Delete this due date?')))change(()=>{S.v23Bills=v23BillList().filter(z=>z.id!==v23Delete)})});
 let v23Checking=false;
