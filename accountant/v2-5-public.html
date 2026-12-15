@@ -722,7 +722,7 @@ function offlineStatus(t){offlineState=t;let el=$('#offline-status');if(el)el.te
 async function startOffline(){
  if(!window.isSecureContext||!('serviceWorker'in navigator)||!('caches'in window)){offlineStatus('آفلاین در این میزبان یا مرورگر در دسترس نیست.');return}
  try{
-  const reg=await navigator.serviceWorker.register('./sw-v25.js?rev=240',{scope:'./',updateViaCache:'none'});
+  const reg=await navigator.serviceWorker.register('./sw-v25.js?rev=241',{scope:'./',updateViaCache:'none'});
   const probe=async()=>{let path=new URL(location.pathname,location.origin).href;let cached=await caches.match(path);offlineStatus(reg.active&&cached&&navigator.serviceWorker.controller?.scriptURL===reg.active.scriptURL?'حافظه آفلاین آماده است؛ نصب روی آیفون را جداگانه امتحان کنید.':'حافظه آفلاین هنوز آماده نیست؛ اتصال اینترنت را حفظ کنید.')};
   const watch=w=>{if(w)w.addEventListener('statechange',()=>{if(w.state==='activated')probe().catch(()=>offlineStatus('آفلاین در این میزبان یا مرورگر در دسترس نیست.'))})};
   reg.update().catch(()=>{});watch(reg.installing);watch(reg.waiting);navigator.serviceWorker.addEventListener('controllerchange',()=>probe().catch(()=>{}));await probe()
@@ -1153,7 +1153,7 @@ function parseArabicSMS(){const text=$('#smsText').value.trim(),s=arabicNormaliz
 function parseSMS(){if(currentLanguage()==='ar')return parseArabicSMS();let text=$('#smsText').value.trim(),s=digits(text),line=s.split('\n').find(l=>/برداشت|واریز|خرید|بدهکار|بستانکار/.test(l)&&/\d/.test(l));if(!line)return toast('پیامک برداشت یا واریز معتبر نیست');let seg=line.replace(/^.*?(برداشت|واریز|خرید|بدهکار|بستانکار)\s*:?\s*/,'').split(/مانده|موجودی|کارت|حساب/)[0],n=parseAmount(seg,true);if(!n)return toast('مبلغ تشخیص داده نشد');if(n<=S.threshold)return toast('مبلغ کمتر یا برابر آستانه است');if(S.sms.some(z=>z.text===text))return toast('پیامک قبلاً وارد شده');let kind=/واریز|بستانکار/.test(line)?'in':'out',match=S.tx.filter(t=>t.kind===kind&&t.amount===n&&t.date===today()&&!S.sms.some(z=>z.link===t.id));change(()=>S.sms.push({id:uid(),text,kind,amount:n,date:today(),status:match.length===1?'matched':'pending',link:match.length===1?match[0].id:null}),false)}
 function remForm(x={}){let r={id:uid(),title:'',when:today()+'T18:00',done:false,...x};modal('<h2>یادآوری کار یا پرداخت</h2><form id="form"><label>عنوان</label><input name="title" required value="'+esc(displayTitle(r.title))+'"><label for="picker-remdate">تاریخ شمسی</label>'+pickerField('remdate',r.when?r.when.slice(0,10):'',true)+'<label>ساعت محلی</label><input type="time" name="remtime" required value="'+esc(r.when?r.when.slice(11,16):(r.time??''))+'"><button class="primary wide" type="submit">ذخیره یادآوری</button></form>'+(x.id?'<button class="danger wide" data-delrem="'+esc(r.id)+'">حذف</button>':''));$('#form').onsubmit=e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));let day=parseDue(f.remdate);f.when=day&&f.remtime?day+'T'+f.remtime:'';delete f.remdate;delete f.remtime;if(!f.title.trim()||!f.when||!strictWhen(f.when))return toast('عنوان و زمان معتبر لازم است');change(()=>{S.rem=S.rem.filter(z=>z.id!==r.id).concat({...r,...f,fired:false});view='rem'})}}
 function download(name,data,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}function ics(x){let d=new Date(x.when),fmt=d=>d.toISOString().replace(/[-:]|\.\d{3}/g,''),e=s=>s.replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/[,;]/g,'\\$&');download('reminder.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Personal Accountant//FA','BEGIN:VEVENT','UID:'+x.id+'@accountant','DTSTAMP:'+fmt(new Date()),'DTSTART:'+fmt(d),'DTEND:'+fmt(new Date(+d+600000)),'SUMMARY:'+e(x.title),'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+e(x.title),'END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n'),'text/calendar')}
-async function check(){if(busy)return;let due=S.rem.filter(r=>!r.done&&!r.fired&&new Date(r.when)<=new Date());if(!due.length)return;for(let r of due){r.fired=true;toast('یادآوری: '+r.title);try{if('Notification'in window&&Notification.permission==='granted')new Notification('حسابدار شخصی',{body:r.title})}catch{}}try{await persist()}catch{due.forEach(r=>r.fired=false)}}
+async function check(){if(busy)return;let due=S.rem.filter(r=>!r.done&&!r.fired&&new Date(r.when)<=new Date());if(!due.length)return;for(let r of due){r.fired=true;toast('یادآوری: '+r.title);if(!v23Prefs().bridge)void financeShowNotification(v23Text('یک یادآوری در حسابدار دارید.','You have a reminder in Accountant.'),'finance-manual-'+r.id)}try{await persist()}catch{due.forEach(r=>r.fired=false)}}
 function validateBackup(a,c='IRT'){const old=S.currency;S.currency=c;try{const dateOK=strictISO,str=s=>typeof s==='string',fileOK=f=>f&&str(f.name)&&/^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/.test(f.type)&&str(f.data)&&f.data.startsWith('data:'+f.type+';base64,'),base=o=>o&&str(o.id)&&str(o.title)&&str(o.cat)&&str(o.note)&&valid(o.amount)&&Array.isArray(o.files)&&o.files.every(fileOK),unique=xs=>new Set(xs.map(x=>x.id)).size===xs.length;if(!a||![a.tx,a.ob,a.rem,a.sms].every(Array.isArray)||!validMoney(a.opening)||!validMoney(a.budget)||a.budget<0||!validMoney(a.threshold)||a.threshold<0||!a.tx.every(t=>base(t)&&['in','out','transfer'].includes(t.kind)&&dateOK(t.date))||!a.ob.every(o=>base(o)&&['debt','credit'].includes(o.kind)&&(!o.due||dateOK(o.due)))||!a.rem.every(r=>r&&str(r.id)&&str(r.title)&&str(r.when)&&strictWhen(r.when))||!a.sms.every(s=>s&&str(s.id)&&str(s.text)&&valid(s.amount)&&['in','out'].includes(s.kind)&&['pending','matched','ignored'].includes(s.status)&&dateOK(s.date))||![a.tx,a.ob,a.rem,a.sms].every(unique))return false;return a.tx.every(t=>!t.link||a.ob.some(o=>o.id===t.link&&t.kind===(o.kind==='debt'?'out':'in')))&&a.ob.every(o=>a.tx.filter(t=>t.link===o.id).reduce((n,t)=>round(n+t.amount),0)<=o.amount)}finally{S.currency=old}}async function restore(e){try{let a=JSON.parse(await e.target.files[0].text());if(!a||!Object.hasOwn(currencies,a.currency||'IRT')||!validateBackup(a,a.currency||'IRT')||Object.entries(a.books||{}).some(([c,b])=>!Object.hasOwn(currencies,c)||c===(a.currency||'IRT')||!validateBackup({...b,rem:b.rem||[]},c)))throw Error();if(localizedConfirm('همه اطلاعات فعلی با پشتیبان جایگزین شوند؟'))await change(()=>{let chosen=S.languageChosen===true||a.languageChosen===true,lang=currentLanguage();S={...initial(),...a,dark:!!a.dark,languageChosen:chosen,language:lang};fxInitialize();migrateExpenseCategories(S)})}catch{toast('فایل پشتیبان نامعتبر است')}e.target.value=''}
 function move(n){let d=new Date(period+'T12:00:00'),key=fm(period);for(let i=0;i<35;i++){d.setDate(d.getDate()+n);if(fm(iso(d))!==key){period=iso(d);break}}render()}
 const acts={showIRT:()=>switchCurrency('IRT'),showUSD:()=>switchCurrency('USD'),saveRate:()=>{let n=number($('#usd-rate').value);if(!fxRateOK(n))return toast('نرخ معتبر دلار وارد کنید','error');return change(()=>fxSetRate(n),false)},languageMenu,motionDismiss,motionDemo,motionSuccess:()=>toast('نمونه انیمیشن تأیید؛ هیچ داده‌ای ثبت نشده است.','success'),motionError:()=>toast('نمونه خطا؛ مبلغ را بررسی کنید','error'),motionInfo:()=>toast('نمونه پیام اطلاع‌رسانی','info'),fullcsv:()=>download('financial-report-'+S.currency+'-'+(reportRange==='all'?'all':period)+'.csv',reportFullCSV(),'text/csv'),duecsv:()=>download('checks-installments-'+S.currency+'.csv',reportDueCSV(),'text/csv'),checks:()=>openDue('checks'),installments:()=>openDue('installments'),duecalendar:()=>openDue('calendar'),newcheck:()=>specialForm('check'),newinstallment:()=>specialForm('installment'),dueprev:()=>dueMove(-1),duenext:()=>dueMove(1),tour:()=>startTour(),copyShortcut:()=>copyShortcutField('shortcutPrefix'),copyPattern:()=>copyShortcutField('shortcutRegex'),new:()=>txForm(),receipt:()=>txForm({},true),ob:()=>go('ob'),rem:()=>go('rem'),sms:()=>go('sms'),newdebt:()=>obForm('debt'),newcredit:()=>obForm('credit'),newrem:()=>remForm(),smart,parseSMS,close:()=>$('#modal').close(),menu:()=>modal('<h2>ثبت جدید</h2>'+button('هزینه یا درآمد','new','primary wide')+button('چک جدید','newcheck','secondary wide')+button('اقساط ماهانه','newinstallment','secondary wide')+button('بدهی','newdebt','secondary wide')+button('طلب از کارفرما','newcredit','secondary wide')+button('رسید / سند','receipt','secondary wide')+button('یادآوری','newrem','secondary wide')+button(v23Text('قبض / پرداخت دوره‌ای','Bill / recurring payment'),'v23bill','secondary wide')),saveSettings:()=>{let a=number($('#opening').value),b=number($('#budget').value),t=number($('#threshold').value);if(![a,b,t].every(validMoney)||b<0||t<0)return toast('مبلغ معتبر وارد کنید');change(()=>Object.assign(S,{opening:a,budget:b,threshold:t}))},backup:()=>download('personal-accountant.json',JSON.stringify(S),'application/json'),restore:()=>$('#restoreFile').click(),csv:()=>{let q=x=>'"'+String(x??'').replace(/^[=+\-@\t\r]/,"'$&").replace(/"/g,'""')+'"';download('accountant-'+S.currency+'.csv','\ufeff'+[['عنوان','نوع','دسته','مبلغ','تاریخ','واحد پول'].map(x=>tr(x)),...monthly().map(t=>[t.title,tr(t.kind==='in'?'درآمد':t.kind==='out'?'هزینه':'انتقال'),tr(t.cat),csvNumber(t.amount),fd(t.date),S.currency])].map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')},notify:async()=>{if(!('Notification'in window))return toast('این محیط اعلان را پشتیبانی نمی‌کند');try{let p=await Notification.requestPermission();toast(p==='granted'?'مجوز اعلان فعال شد':'مجوز اعلان داده نشد')}catch{toast('اعلان در این محیط در دسترس نیست')}},prev:()=>move(-1),next:()=>move(1)};
@@ -1368,11 +1368,44 @@ function v23Shortcut(items){if(!v23Prefs().bridge&&!confirm(v23Text('میانب�
 function v23Sync(){const items=v23Plan(new Date(),true);if(!items.length&&!confirm(v23Text('یادآوری آینده‌ای نیست. فهرست خالی ارسال شود؟','No upcoming reminders. Send an empty list?')))return;v23Shortcut(items)}
 async function v23Copy(){try{await navigator.clipboard.writeText(v23Payload(v23Plan(new Date(),true)));toast(v23Text('فهرست کپی شد؛ اکنون میانبر را اجرا کن.','Copied. Now run the shortcut.'))}catch{modal('<h2>'+v23Text('کپی دستی','Copy manually')+'</h2><textarea rows="8" readonly data-no-translate>'+esc(v23Payload(v23Plan(new Date(),true)))+'</textarea>')}}
 function v23Test(){let d=new Date(Date.now()+5*60000);d.setSeconds(0,0);v23Shortcut([{id:'test',title:'Finance V23 TEST',when:iso(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),urgent:v23Prefs().urgent}])}
-function v23ICS(){
- const items=v23Plan(new Date(),true),fmt=d=>d.toISOString().replace(/[-:]|\.\d{3}/g,''),e=s=>String(s).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/[,;]/g,'\\$&');
+function financeCalendar(items){
+ const fmt=d=>d.toISOString().replace(/[-:]|\.\d{3}/g,''),e=s=>String(s).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/[,;]/g,'\\$&');
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Personal Finance//V23//EN','CALSCALE:GREGORIAN'];
  for(const x of items){const d=new Date(x.when);lines.push('BEGIN:VEVENT','UID:'+e(x.id)+'@finance-v23','DTSTAMP:'+fmt(new Date()),'DTSTART:'+fmt(d),'DTEND:'+fmt(new Date(+d+60000)),'SUMMARY:'+e(x.title),'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+e(x.title),'END:VALARM','END:VEVENT')}
- lines.push('END:VCALENDAR','');download('finance-v23-reminders.ics',lines.join('\r\n'),'text/calendar')
+ lines.push('END:VCALENDAR','');return lines.join('\r\n')
+}
+
+function v23ICS(){
+ const items=v23Plan(new Date(),true)
+ if(!items.length)return toast(v23Text('یادآوری آینده‌ای برای تقویم نیست.','No upcoming reminders to export.'))
+ download('finance-v24-reminders.ics',financeCalendar(items),'text/calendar')
+}
+function financeCalendarTest(){
+ const title=v23Text('آزمایش اعلان حسابدار','Accountant notification test')
+ const when=new Date(Date.now()+5*60000).toISOString()
+ download('finance-notification-test.ics',financeCalendar([{id:'calendar-notification-test',title,when}]),'text/calendar')
+}
+async function financeShowNotification(body,tag){
+ if(!('Notification' in window)||Notification.permission!=='granted')return false
+ try{
+  const registration=await navigator.serviceWorker?.getRegistration()
+  if(!registration?.active)return false
+  await registration.showNotification(v23Text('حسابدار شخصی','Personal Accountant'),{body,tag})
+  return true
+ }catch{return false}
+}
+async function financeNotificationTest(){
+ if(!('Notification' in window)){
+  return toast(v23Text('در آیفون برنامه را به صفحهٔ اصلی اضافه کنید و از آیکن آن باز کنید.','On iPhone, add the app to the Home Screen and open it from its icon.'))
+ }
+ try{
+  const permission=Notification.permission==='default'?await Notification.requestPermission():Notification.permission
+  if(permission!=='granted')return toast(v23Text('اعلان مجاز نیست. مجوز برنامه را در Settings › Notifications بررسی کنید.','Check notification permission under Settings › Notifications.'))
+  const shown=await financeShowNotification(v23Text('این اعلان آزمایشی است.','This is a test notification.'),'finance-notification-test')
+  toast(shown?v23Text('اعلان آزمایشی ارسال شد. مرکز اعلان آیفون را بررسی کنید.','Test notification submitted. Check Notification Center.'):v23Text('اعلان ارسال نشد. پس از آماده‌شدن حافظهٔ آفلاین دوباره امتحان کنید.','Could not submit the notification. Retry once offline storage is ready.'))
+ }catch{
+  toast(v23Text('درخواست مجوز اعلان ناموفق بود.','Could not request notification permission.'))
+ }
 }
 let financeInstallReady=false
 function financeInstallLink(){
@@ -1391,6 +1424,13 @@ async function checkFinanceInstaller(){
 function v23Guide(){
  return `<details class="finance-guide" lang="fa" dir="rtl" data-no-translate open><summary>راهنمای اتصال آیفون</summary>
  ${financeInstallLink()}
+ <h3>اعلان آیفون</h3>
+ <p>برای اعلان وب‌اپ، حسابدار را از آیکن صفحهٔ اصلی باز کنید و «فعال‌سازی و آزمایش اعلان وب‌اپ» را بزنید. اعلان سررسید وب‌اپ هنگام باز بودن حسابدار بررسی می‌شود.</p>
+ ${button('فعال‌سازی و آزمایش اعلان وب‌اپ','financeNotifyTest','secondary wide')}
+ <p>برای اعلان وقتی حسابدار بسته است، در Settings › Notifications › Reminders گزینهٔ Allow Notifications را روشن کنید. یک یادآوری پنج دقیقه‌ای در Reminders بسازید و صفحه را قفل کنید. ثبت از حسابدار تا آماده‌شدن میانبر امضاشده در انتظار است.</p>
+ <p>می‌توانید خروجی تقویم را به یک تقویم جداگانه اضافه کنید و در Calendar گزینهٔ Event Alerts را روشن کنید. خروجی، یک نسخه از برنامهٔ فعلی است. پیش از ورود دوباره، رویدادهای قبلی حسابدار را در تقویم پاک کنید تا اعلان تکراری یا مربوط به پرداخت تسویه‌شده نماند.</p>
+ ${button('خروجی آزمایش پنج‌دقیقه‌ای تقویم','financeCalendarTest','secondary wide')}
+
  <ol><li>در Safari از منوی اشتراک‌گذاری، Add to Home Screen را بزنید. همیشه از همان آیکن وارد شوید.</li>
  <li>پس از انتشار فایل امضاشده، نصب را بزنید و Add Shortcut را تأیید کنید. اگر فایل دانلود شد آن را در Files باز کنید. نام میانبر باید دقیقاً Finance V23 Sync باشد. نسخهٔ دست‌ساز قبلی با قالب جدید سازگار نیست.</li>
  <li>آزمایش ۵ دقیقه‌ای را بزنید و اجازهٔ دسترسی به Reminders را بدهید. زمان را در فهرست پیش‌فرض بررسی کنید. سپس پیشنهاد ارسال را روشن و ذخیره کنید و یک بار فهرست کامل را بفرستید.</li>
@@ -1413,18 +1453,22 @@ function v23BillForm(x={}){
  const days=count===1?[day]:installmentDates(day,count);if(days.some(d=>!strictISO(d)))return toast(v23Text('تاریخ نامعتبر','Invalid date'));
  return change(()=>{S.v23Bills=v23BillList().filter(z=>z.id!==x.id).concat(days.map((due,i)=>({id:x.id||uid(),title,due,done:false})));view='rem'})}
 }
-acts.v23alarmhelp=()=>{modal('<h2>'+v23Text('فعال‌سازی آلارم آیفون','Set up iPhone alarms')+'</h2><div data-no-translate><p>'+v23Text('پس از نصب نسخهٔ امضاشدهٔ Finance V23 Sync، اتصال را بررسی کن. سپس یادآوری آزمایشی را به آیفون ارسال کن و در Reminders زمان و گزینه Urgent را بررسی کن.','Install the signed Finance V23 Sync shortcut when available. Send a test reminder and verify its time and Urgent setting in Reminders.')+'</p>'+v23Guide()+button(v23Text('آزمایش اتصال (۵ دقیقه)','Test connection (5 min)'),'v23test','primary wide')+button(v23Text('ارسال یادآوری‌ها به آیفون','Send reminders to iPhone'),'v23sync','secondary wide')+'</div>');const d=$('#modal details');if(d)d.open=true};acts.v23sync=v23Sync;acts.v23copy=v23Copy;acts.v23test=v23Test;acts.v23ics=v23ICS;acts.v23bill=()=>v23BillForm();
+acts.v23alarmhelp=()=>{modal('<h2>'+v23Text('فعال‌سازی آلارم آیفون','Set up iPhone alarms')+'</h2><div data-no-translate><p>'+v23Text('پس از نصب نسخهٔ امضاشدهٔ Finance V23 Sync، اتصال را بررسی کن. سپس یادآوری آزمایشی را به آیفون ارسال کن و در Reminders زمان و گزینه Urgent را بررسی کن.','Install the signed Finance V23 Sync shortcut when available. Send a test reminder and verify its time and Urgent setting in Reminders.')+'</p>'+v23Guide()+button(v23Text('آزمایش اتصال (۵ دقیقه)','Test connection (5 min)'),'v23test','primary wide')+button(v23Text('ارسال یادآوری‌ها به آیفون','Send reminders to iPhone'),'v23sync','secondary wide')+'</div>');const d=$('#modal details');if(d)d.open=true};acts.v23sync=v23Sync;acts.v23copy=v23Copy;acts.v23test=v23Test;acts.v23ics=v23ICS;acts.financeNotifyTest=financeNotificationTest;acts.financeCalendarTest=financeCalendarTest;acts.v23bill=()=>v23BillForm();
 document.addEventListener('submit',e=>{if(e.target.id!=='v23-settings')return;e.preventDefault();const f=new FormData(e.target);const time=f.get('time');if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return;change(()=>{S.v23Prefs={bridge:f.has('bridge'),checks:f.has('checks'),bills:f.has('bills'),loans:f.has('loans'),urgent:f.has('urgent'),time}},false)});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const {v23Paid,v23Edit,v23Delete}=b.dataset;if(v23Edit){const x=v23BillList().find(z=>z.id===v23Edit);if(x)v23BillForm(x)}if(v23Paid)change(()=>{const x=v23BillList().find(z=>z.id===v23Paid);if(x)x.done=true});if(v23Delete&&confirm(v23Text('این سررسید حذف شود؟','Delete this due date?')))change(()=>{S.v23Bills=v23BillList().filter(z=>z.id!==v23Delete)})});
 let v23Checking=false;
 async function v23Check(){
  if(busy||v23Checking)return;v23Checking=true;
- try{const now=new Date(),day=iso(now),p=v23Prefs();const due=v23Plan(now).filter(x=>x.type!=='manual'&&x.when.slice(0,10)===day&&new Date(x.when)<=now&&(S.v23Fired||{})[x.id]!==day);
+ try{const now=new Date(),day=iso(now);const due=v23Plan(now).filter(x=>x.type!=='manual'&&x.when.slice(0,10)===day&&new Date(x.when)<=now&&(S.v23Fired||{})[x.id]!==day);
  if(!due.length)return;
  const fired={...S.v23Fired};for(const x of due)fired[x.id]=day;
  for(const k of Object.keys(fired))if(fired[k]<v23Shift(day,-90))delete fired[k];
  const old=S.v23Fired;S.v23Fired=fired;try{await persist()}catch{S.v23Fired=old;return}
  toast(v23Text('یادآوری پرداخت: ','Payment reminder: ')+due[0].title+(due.length>1?' +'+(due.length-1):''));
+ if(!v23Prefs().bridge){
+  const body=v23Text(due.length.toLocaleString('fa-IR')+' یادآوری پرداخت. جزئیات را در حسابدار ببینید.',due.length+' payment reminder(s). Open Accountant for details.')
+  await financeShowNotification(body,'finance-due-'+day)
+ }
  }finally{v23Checking=false}
 }
 
