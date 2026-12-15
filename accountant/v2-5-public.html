@@ -1329,8 +1329,7 @@ function v23Sync(){const items=v23Plan(new Date(),true);if(!items.length&&!confi
 async function v23Copy(){try{await navigator.clipboard.writeText(v23Payload(v23Plan(new Date(),true)));toast(v23Text('فهرست کپی شد؛ اکنون میانبر را اجرا کن.','Copied. Now run the shortcut.'))}catch{modal('<h2>'+v23Text('کپی دستی','Copy manually')+'</h2><textarea rows="8" readonly data-no-translate>'+esc(v23Payload(v23Plan(new Date(),true)))+'</textarea>')}}
 function v23Test(){let d=new Date(Date.now()+5*60000);d.setSeconds(0,0);v23Shortcut([{id:'test-'+d.getTime(),title:'Finance V23 TEST',when:iso(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),urgent:v23Prefs().urgent}])}
 function v23ICS(){
- const items=v23Plan(new Date(),true),fmt=d=>d.toISOString().replace(/[-:]|\.\d{3}/g,''),e=s=>String(s).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/[,;]/g,'\\boot();
-</script>');
+ const items=v23Plan(new Date(),true),fmt=d=>d.toISOString().replace(/[-:]|\.\d{3}/g,''),e=s=>String(s).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/[,;]/g,'\\$&');
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Personal Finance//V23//EN','CALSCALE:GREGORIAN'];
  for(const x of items){const d=new Date(x.when);lines.push('BEGIN:VEVENT','UID:'+e(x.id)+'@finance-v23','DTSTAMP:'+fmt(new Date()),'DTSTART:'+fmt(d),'DTEND:'+fmt(new Date(+d+60000)),'SUMMARY:'+e(x.title),'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+e(x.title),'END:VALARM','END:VEVENT')}
  lines.push('END:VCALENDAR','');download('finance-v23-reminders.ics',lines.join('\r\n'),'text/calendar')
